@@ -1,13 +1,13 @@
 # Despliegue completo en Vercel
 
-El proyecto usa un deployment de Vercel para el frontend Vite y las funciones de API Express. Los datos se guardan en MongoDB Atlas.
+El proyecto usa Vercel Services para desplegar el frontend Vite y la API Express en un solo deployment y dominio. La configuracion de ambos servicios y sus rutas esta en `vercel.json`. Los datos se guardan en MongoDB Atlas.
 
 ## Configuracion del proyecto
 
-- Importar el repositorio en Vercel usando la raiz del proyecto.
-- Build: `npm run build`.
-- Output: `dist`.
-- La instalacion tambien instala las dependencias de `server/` para incluirlas en las funciones `/api`.
+- Importar el repositorio en Vercel usando la raiz `./`.
+- Seleccionar el preset **Services** para agrupar `app` y `server` en un solo proyecto.
+- El servicio `app` ejecuta `npm install` y `npm run build`, y publica `dist`.
+- El servicio `server` ejecuta su propio `npm install` desde `server/` y expone Express bajo `/api`.
 - No configurar `VITE_API_URL` en produccion: el frontend usa `/api` en el mismo dominio.
 
 ## Variables de entorno de Vercel
