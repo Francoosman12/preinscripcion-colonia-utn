@@ -108,3 +108,28 @@
   .admin-detail-page>.admin-page-heading .admin-heading-actions{grid-template-columns:minmax(0,1fr)}
 }
 html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+.print-actions{flex-wrap:wrap;justify-content:flex-end}
+.print-actions button{min-height:40px}
+.print-area{display:none}
+@media(max-width:760px){.print-actions{display:grid;grid-template-columns:1fr}.print-actions button{width:100%;min-height:44px}}
+@media print{
+  body:has(.print-mode-enrollment) .print-medical{display:none!important}
+  body:has(.print-mode-medical) .print-enrollment{display:none!important}
+  .print-area{position:absolute;inset:0 auto auto 0;width:100%;}
+  .print-sheet{box-sizing:border-box;min-height:273mm;display:flex;flex-direction:column;page-break-after:always;break-after:page;padding:0 0 4mm;}
+  .print-sheet:last-child{page-break-after:auto;break-after:auto}
+  .print-document-header{display:grid;grid-template-columns:35mm 1fr auto;align-items:center;gap:7mm;border-bottom:2px solid #263849;padding:0 0 5mm;margin-bottom:3mm}
+  .print-document-header>div:nth-child(2){min-width:0}
+  .print-document-header small{font-size:7pt;letter-spacing:.06em;color:#51677d}
+  .print-document-header h1{font-size:17pt;line-height:1.15;margin:2mm 0}
+  .print-document-header p{font-size:8pt;color:#657588;margin:0}
+  .print-confidential{font-size:8pt;color:#a33;font-weight:700;letter-spacing:.08em}
+  .print-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm 8mm}
+  .print-sheet section{break-inside:avoid;padding:5mm 0;border-bottom:1px solid #d6dde3}
+  .print-sheet section h2{font-size:9pt;margin:0 0 3mm;color:#39536d}
+  .print-sheet .detail-data small{font-size:7pt;color:#718093}
+  .print-sheet .detail-data b{font-size:9pt;line-height:1.35;color:#182735;overflow-wrap:anywhere}
+  .print-document-footer{position:static!important;display:flex;justify-content:space-between;gap:8mm;margin-top:auto;padding-top:4mm;color:#647486;font-size:7pt;border-top:1px solid #cbd3da}
+  .print-logo{width:35mm;height:15mm;overflow:hidden}
+  .print-logo img{width:100%;height:100%;object-fit:contain;transform:none}
+}
