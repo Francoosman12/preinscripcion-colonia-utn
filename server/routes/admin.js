@@ -27,7 +27,16 @@ const safeEnrollment = (doc, includeFull = false) => ({
   guardian: { firstName: doc.guardian.firstName, lastName: doc.guardian.lastName, dni: includeFull ? doc.guardian.dni : maskDni(doc.guardian.dni), email: doc.guardian.email, phone: doc.guardian.phone },
   affiliation: doc.affiliation,
   category: doc.category,
-  students: doc.students.map((student) => ({ id: String(student._id), firstName: student.firstName, lastName: student.lastName, dni: includeFull ? student.dni : maskDni(student.dni), modality: student.modality, selectedMonth: student.selectedMonth, price: student.price })),
+  students: doc.students.map((student) => ({
+    id: String(student._id), firstName: student.firstName, lastName: student.lastName,
+    dni: includeFull ? student.dni : maskDni(student.dni), modality: student.modality,
+    selectedMonth: student.selectedMonth, price: student.price,
+    ...(includeFull ? {
+      birthDate: student.birthDate, address: student.address, city: student.city,
+      province: student.province, gender: student.gender || '',
+      activities: Array.isArray(student.activities) ? student.activities : [],
+    } : {}),
+  })),
   totalPrice: doc.totalPrice,
   status: doc.status,
   administrativeNotes: doc.administrativeNotes || '',
