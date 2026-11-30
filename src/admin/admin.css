@@ -10,3 +10,101 @@
 
 .print-logo{overflow:hidden}.print-logo img{width:100%;height:100%;object-fit:contain;transform:none}
 @media print{.print-logo img{transform:none}}
+
+/* Responsive admin shell and mobile-first records */
+.admin-menu-toggle{display:none;width:42px;height:42px;place-items:center;border:1px solid #e2e8ee;border-radius:6px;background:#fff;color:#263849;cursor:pointer;flex:0 0 auto}
+.admin-sidebar-backdrop{display:none}
+.admin-mobile-list{display:none}
+.admin-topbar-brand{min-width:0}
+.admin-topbar-brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){
+  .admin-shell{height:auto;min-height:100dvh;overflow:visible}
+  .admin-sidebar{position:fixed;inset:0 auto 0 0;width:min(286px,86vw);height:100dvh;min-height:100dvh;padding:20px 14px 16px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-105%);transition:transform .22s ease;z-index:50;box-shadow:12px 0 35px #101d2a35}
+  .admin-menu-open .admin-sidebar{transform:translateX(0)}
+  .admin-brand{justify-content:flex-start;padding:1px 7px 24px}
+  .admin-brand>span:last-child{display:block;font-size:initial}
+  .admin-side-caption{display:block;font-size:8px;padding:14px 10px 8px}
+  .admin-nav-item,.admin-nav-item.active{justify-content:flex-start;min-height:46px;padding:0 11px;font-size:12px}
+  .admin-nav-item svg,.admin-nav-item:not(.active) svg{width:17px;height:17px;flex:0 0 17px}
+  .admin-sidebar-bottom{flex-direction:row;gap:9px;padding:15px 4px 0}
+  .admin-user{display:block}
+  .admin-main{width:100%;height:auto;min-height:100dvh;overflow:visible}
+  .admin-topbar{position:sticky;top:0;z-index:15;height:60px;padding:0 12px;gap:10px}
+  .admin-menu-toggle{display:grid}
+  .admin-topbar-brand{flex:1}
+  .admin-topbar-brand small{font-size:7px}
+  .admin-topbar-brand b{max-width:48vw;font-size:10px}
+  .admin-session{font-size:0;flex:0 0 auto}
+  .admin-session span{width:8px;height:8px}
+  .admin-sidebar-backdrop{display:block;position:fixed;inset:0;z-index:45;border:0;background:#14243480;backdrop-filter:blur(2px)}
+  .admin-content{width:100%;padding:20px 14px 32px}
+  .admin-page-heading{gap:14px;margin-bottom:17px}
+  .admin-page-heading h1{font-size:clamp(23px,7vw,28px);overflow-wrap:anywhere}
+  .admin-page-heading p{font-size:12px;line-height:1.5}
+  .admin-heading-actions{display:grid;grid-template-columns:1fr;gap:8px}
+  .admin-heading-actions button{width:100%;min-height:44px;justify-content:center}
+  .admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .admin-chart-grid{grid-template-columns:1fr;gap:10px}
+  .chart-panel{padding:15px}
+  .admin-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 12px}
+  .admin-search{grid-column:1/-1;width:100%;min-width:0;min-height:44px}
+  .admin-filters select{width:100%;min-width:0;height:auto;min-height:44px;font-size:11px}
+  .admin-pagination{align-items:stretch;flex-direction:column;gap:10px;padding:12px}
+  .admin-pagination>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .admin-pagination button{min-height:44px;justify-content:center}
+  .detail-columns{grid-template-columns:minmax(0,1fr);gap:10px}
+  .status-edit-card{grid-row:1;position:static}
+  .detail-card{padding:15px}
+  .admin-detail-page>.admin-page-heading .admin-heading-actions{display:grid;grid-template-columns:1fr}
+  .detail-data-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 10px;overflow-wrap:anywhere}
+  .detail-student-head{align-items:flex-start;gap:10px}
+  .detail-student-head strong{white-space:nowrap}
+  .admin-login-top{min-height:64px;height:auto;gap:10px}
+  .admin-login-card{margin:28px auto;padding:28px 22px}
+  .admin-login-card input{font-size:16px;min-height:46px}
+  .admin-login-card .admin-primary{min-height:46px}
+}
+@media(max-width:600px){
+  .admin-table-wrap{display:none}
+  .admin-mobile-list{display:flex;flex-direction:column;gap:9px;padding:0 12px 12px}
+  .admin-mobile-enrollment{width:100%;min-height:0;padding:14px;display:grid;gap:12px;text-align:left;color:#263849;background:#fff;border:1px solid #e1e8ee;border-radius:7px;box-shadow:0 3px 12px #26384908;cursor:pointer;font:inherit}
+  .admin-mobile-card-top,.admin-mobile-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .admin-mobile-card-top>b{font:700 12px Manrope;overflow-wrap:anywhere}
+  .admin-mobile-person,.admin-mobile-students{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .admin-mobile-person small,.admin-mobile-students small{color:#788797;font-size:9px}
+  .admin-mobile-person strong,.admin-mobile-students span{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+  .admin-mobile-card-bottom{border-top:1px solid #edf0f3;padding-top:10px}
+  .admin-mobile-card-bottom span{color:#788797;font-size:9px}
+  .admin-mobile-card-bottom strong{font:700 13px Manrope;white-space:nowrap}
+  .admin-mobile-list .admin-empty{min-height:110px;padding:22px 12px}
+  .admin-enrollment-heading{padding:16px 14px 12px}
+  .admin-panel-heading{align-items:flex-start}
+  .admin-detail-page>.admin-page-heading .admin-heading-actions button{white-space:normal}
+  .detail-data-grid{grid-template-columns:1fr}
+  .consent-admin-grid{grid-template-columns:1fr}
+  .admin-login-top{padding:0 14px}
+  .admin-back-link{font-size:11px}
+  .admin-login-card{width:calc(100% - 28px);padding:25px 20px}
+}
+@media(prefers-reduced-motion:reduce){.admin-sidebar{transition:none}}
+/* Mobile layouts should fit the viewport; wide tabular data uses cards below. */
+@media(max-width:760px){
+  .admin-shell,.admin-main,.admin-content,.admin-panel,.admin-page-heading,.admin-chart-grid,.admin-stat-grid,.detail-columns,.detail-main{min-width:0;max-width:100%}
+  .admin-sidebar{overflow:hidden}
+  .admin-content{padding-inline:clamp(12px,4vw,18px)}
+  .admin-panel-heading,.admin-panel-heading>div{min-width:0}
+  .admin-panel-heading h2,.admin-panel-heading p{overflow-wrap:anywhere}
+  .admin-stat{min-width:0}
+  .admin-stat>div:last-child{min-width:0}
+  .admin-stat small{overflow-wrap:anywhere}
+  .detail-data,.detail-data b{min-width:0;overflow-wrap:anywhere}
+  .admin-pagination>span{overflow-wrap:anywhere}
+}
+@media(max-width:380px){
+  .admin-stat-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-filters{grid-template-columns:minmax(0,1fr)}
+  .admin-search{grid-column:auto}
+  .admin-mobile-card-top,.admin-mobile-card-bottom{align-items:flex-start;flex-direction:column}
+  .admin-detail-page>.admin-page-heading .admin-heading-actions{grid-template-columns:minmax(0,1fr)}
+}
+html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width:100%;max-width:100%;min-width:0;overflow-x:clip}

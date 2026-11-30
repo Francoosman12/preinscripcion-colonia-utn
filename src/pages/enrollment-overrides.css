@@ -5,3 +5,29 @@
 .submit-error{border-color:#f1c7c2;background:#fff6f5;color:#9d3027}
 
 .wizard-topbar .brand-logo-wrap{width:170px;height:32px;overflow:visible;background:transparent}.wizard-topbar .brand-logo-wrap img{width:100%;height:100%;object-fit:contain;transform:none}@media(max-width:700px){.wizard-topbar .brand-logo-wrap{width:142px;height:28px}.wizard-topbar .brand-logo-wrap img{width:100%;height:100%;transform:none}}@media(max-width:600px){.wizard-topbar .brand-logo-wrap{width:105px;height:24px}.wizard-topbar .brand-campus{display:none}}
+
+/* Mobile form usability */
+@media(max-width:700px){
+  .wizard-topbar{padding-inline:12px;gap:8px}
+  .wizard-topbar .brand{min-width:0}
+  .wizard-back{min-height:44px;font-size:11px;white-space:nowrap}
+  .wizard-shell{padding:27px 12px 40px}
+  .wizard-title-row h1{font-size:clamp(30px,9vw,36px)}
+  .wizard-card{padding:21px 16px;border-radius:7px}
+  .wizard-heading h2{font-size:clamp(22px,7vw,26px)}
+  .form-field input,.form-field select,.form-field textarea{font-size:16px;min-height:44px}
+  .form-field textarea{min-height:96px}
+  .step-dots{justify-content:flex-start;gap:13px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:4px 0 8px;scrollbar-width:thin}
+  .step-dot{flex:0 0 58px;scroll-snap-align:start}
+  .step-dot small{font-size:9px;line-height:1.2;min-height:22px}
+  .wizard-actions{gap:10px}
+  .wizard-actions .button{min-height:46px;flex:1;padding-inline:10px;white-space:nowrap}
+  .student-form-card{padding:14px}
+  .choice-card,.modality-card{min-height:60px}
+}
+@media(max-width:380px){
+  .wizard-back{gap:4px;font-size:10px}
+  .wizard-title-row h1{font-size:29px}
+  .wizard-card{padding:18px 13px}
+  .wizard-actions .button{font-size:10px;padding-inline:7px}
+}

@@ -39,3 +39,74 @@
 @media(max-width:600px){.brand-logo-wrap{width:105px;height:24px}.brand{gap:7px}.brand-campus b{font-size:7px;letter-spacing:.02em}.brand-campus small{font-size:6px;letter-spacing:.06em}.footer{padding:22px 5%;gap:14px}.footer-brands{gap:8px}.footer-logo-card{height:39px;padding:6px 7px}.footer-utn{width:132px}.footer-secretaria{width:154px}.footer-brand-divider{height:23px}.footer-links a{font-size:9px}}
 
 @media(max-width:600px){.site-header .brand-campus{display:none}}
+
+/* Responsive refinements: public site */
+@media(max-width:600px){
+  body{overflow-x:hidden}
+  .site-header{padding:0 14px;gap:8px}
+  .site-header .brand-logo-wrap{width:clamp(92px,28vw,105px)}
+  .header-cta{padding:0 11px;white-space:nowrap}
+  .menu-toggle{width:44px;height:44px;display:grid;place-items:center;flex:0 0 44px}
+  .nav-links a{min-height:44px;display:flex;align-items:center;font-size:13px}
+  .hero{min-height:710px;padding:48px 6% 24px}
+  .hero h1{font-size:clamp(39px,12vw,49px)}
+  .hero-art{height:37%;right:0;width:100%}
+  .section-pad{padding:52px 6%}
+  .section-heading h2,.faq h2{font-size:clamp(31px,9vw,37px)}
+  .section-heading>p{font-size:13px;line-height:1.65}
+  .activity-grid{gap:9px}
+  .activity-card-footer b{font-size:clamp(9px,2.7vw,11px)}
+  .price-card{padding:23px 19px}
+  .location-band{padding:28px 6%}
+  .footer{padding-inline:16px}
+  .footer-brands{max-width:100%;gap:6px}
+  .footer-utn{width:40vw;max-width:132px}
+  .footer-secretaria{width:44vw;max-width:154px}
+  .footer-logo-card{padding:5px}
+  .footer-links{gap:14px;flex-wrap:wrap;justify-content:center}
+  .footer-links a{font-size:11px}
+  .footer-institution{font-size:11px}
+}
+@media(max-width:380px){
+  .hero{min-height:690px;padding-top:42px}
+  .hero h1{font-size:39px}
+  .hero-actions{align-items:stretch;flex-direction:column;gap:11px}
+  .hero-actions .button,.hero-actions .text-link{width:100%;justify-content:center}
+  .hero-meta{font-size:11px}
+  .activity-grid{grid-template-columns:1fr}
+  .activity-card{height:194px;grid-template-rows:140px 1fr}
+  .activity-card-footer{padding-inline:14px}
+  .activity-card-footer b{font-size:12px}
+  .price-total b{font-size:31px}
+}
+
+/* Keep narrow viewports within the device width, including flex/grid children. */
+html,body,#root{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+img,svg{max-width:100%}
+@media(max-width:760px){
+  .section-pad,.quick-facts,.location-band,.final-cta,.footer{min-width:0;max-width:100%;}
+  .faq{grid-template-columns:minmax(0,1fr);gap:20px}
+  .faq-heading,.faq-list,.faq-item,.faq-item button{min-width:0;max-width:100%}
+  .faq-item button{gap:14px}
+  .faq-item button span{min-width:0;overflow-wrap:anywhere}
+  .final-cta{display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:38px 6%;}
+  .final-cta>div,.final-cta h2{max-width:100%;min-width:0;overflow-wrap:anywhere}
+  .final-cta h2{font-size:clamp(29px,8.5vw,38px)}
+  .final-cta>.button{max-width:100%;white-space:normal;text-align:center}
+  .cta-doodle{right:5%;top:9px}
+  .footer{display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 14px;text-align:center}
+  .footer-brands{width:100%;justify-content:center;min-width:0}
+  .footer-logo-card{min-width:0}
+  .footer-utn{width:min(40vw,132px)}
+  .footer-secretaria{width:min(44vw,154px)}
+  .footer-institution{width:100%;overflow-wrap:anywhere}
+  .footer-links{width:100%;white-space:normal;flex-wrap:wrap;justify-content:center;gap:8px 16px}
+}
+@media(max-width:360px){
+  .site-header{padding-inline:10px;gap:4px}
+  .site-header .brand-logo-wrap{width:88px}
+  .header-cta{margin-right:2px;padding-inline:8px;font-size:9px}
+  .menu-toggle{width:40px;flex-basis:40px}
+  .footer-utn{width:38vw}
+  .footer-secretaria{width:42vw}
+}
