@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { affiliations, enrollmentConfig, formatARS, getPrice, sportOptions } from '../config/enrollment.js'
+import { provinces, tucumanDepartments, tucumanLocalitiesByDepartment } from '../config/argentina.js'
 import api from '../services/api.js'
 import '../styles.css'
 import './enrollment.css'
@@ -35,20 +36,23 @@ const medicalSchema = z.object({
 
 const studentSchema = z.object({
   firstName: required('El nombre'), lastName: required('El apellido'), dni,
-  birthDate: required('La fecha de nacimiento'), address: required('El domicilio'), city: required('La localidad'), province: required('La provincia'),
+  birthDate: required('La fecha de nacimiento'), address: required('El domicilio'), city: required('La localidad'), province: required('La provincia'), department: z.string().optional(),
   gender: z.string().optional(), medical: medicalSchema,
   activities: z.array(z.string()), otherActivity: z.string().optional(),
   modality: z.enum(['season', 'month'], { error: 'Elegí una modalidad' }), selectedMonth: z.string(),
 }).superRefine((student, ctx) => {
+  if (student.province === 'Tucumán' && !student.department) ctx.addIssue({ code: 'custom', path: ['department'], message: 'Seleccioná el departamento' })
   if (student.modality === 'month' && !student.selectedMonth) ctx.addIssue({ code: 'custom', path: ['selectedMonth'], message: 'Elegí el mes' })
 })
 
 const schema = z.object({
   guardian: z.object({
     firstName: required('El nombre'), lastName: required('El apellido'), dni,
-    birthDate: required('La fecha de nacimiento'), address: required('El domicilio'), city: required('La localidad'), province: required('La provincia'),
+    birthDate: required('La fecha de nacimiento'), address: required('El domicilio'), city: required('La localidad'), province: required('La provincia'), department: z.string().optional(),
     phone: required('El celular').min(8, 'Ingresá un teléfono válido'), email: required('El correo').email('Ingresá un correo válido'),
     relationship: required('El parentesco'),
+  }).superRefine((guardian, ctx) => {
+    if (guardian.province === 'Tucumán' && !guardian.department) ctx.addIssue({ code: 'custom', path: ['department'], message: 'Seleccioná el departamento' })
   }),
   affiliation: z.enum(['general', 'student', 'graduate', 'faculty', 'staff', 'family'], { error: 'Elegí tu vínculo con UTN' }),
   students: z.array(studentSchema).min(1, 'Agregá al menos un alumno'),
@@ -58,7 +62,7 @@ const schema = z.object({
 })
 
 const emptyStudent = () => ({
-  firstName: '', lastName: '', dni: '', birthDate: '', address: '', city: '', province: '', gender: '',
+  firstName: '', lastName: '', dni: '', birthDate: '', address: '', city: '', province: '', department: '', gender: '',
   medical: { noMedicalInfo: false, insurance: '', insuranceNumber: '', bloodType: '', hasAllergies: 'No', allergies: '', takesMedication: 'No', medications: '', hasCondition: 'No', conditions: '', treatments: '', hasRestriction: 'No', restrictions: '', observations: '', emergencyName: '', emergencyPhone: '', emergencyRelationship: '' },
   activities: [], otherActivity: '', modality: '', selectedMonth: '',
 })
@@ -73,8 +77,8 @@ const steps = [
   { title: 'Confirmación', short: 'Revisar y aceptar', icon: Check },
 ]
 
-const guardianFields = ['firstName', 'lastName', 'dni', 'birthDate', 'address', 'city', 'province', 'phone', 'email', 'relationship'].map((field) => `guardian.${field}`)
-const studentCoreFields = ['firstName', 'lastName', 'dni', 'birthDate', 'address', 'city', 'province'].map((field) => `students.${field}`)
+const guardianFields = ['firstName', 'lastName', 'dni', 'birthDate', 'address', 'city', 'province', 'department', 'phone', 'email', 'relationship'].map((field) => `guardian.${field}`)
+const studentCoreFields = ['firstName', 'lastName', 'dni', 'birthDate', 'address', 'city', 'province', 'department'].map((field) => `students.${field}`)
 const medicalFieldNames = ['noMedicalInfo', 'insurance', 'insuranceNumber', 'bloodType', 'hasAllergies', 'allergies', 'takesMedication', 'medications', 'hasCondition', 'conditions', 'treatments', 'hasRestriction', 'restrictions', 'observations', 'emergencyName', 'emergencyPhone', 'emergencyRelationship']
 
 function Field({ label, error, className = '', ...props }) {
@@ -83,6 +87,43 @@ function Field({ label, error, className = '', ...props }) {
 
 function SelectField({ label, error, children, ...props }) {
   return <label className="form-field"><span>{label}{props.required && <b> *</b>}</span><select {...props}>{children}</select>{error && <small className="field-error">{error.message}</small>}</label>
+}
+
+function AddressFields({ name, register, watch, setValue, clearErrors, errors }) {
+  const provinceName = `${name}.province`
+  const cityName = `${name}.city`
+  const departmentName = `${name}.department`
+  const province = watch(provinceName) || ''
+  const department = watch(departmentName) || ''
+  const listId = `${name.replaceAll('.', '-')}-localities`
+  const changeProvince = () => {
+    setValue(departmentName, '', { shouldDirty: true })
+    setValue(cityName, '', { shouldDirty: true })
+    clearErrors([departmentName, cityName])
+  }
+  const changeDepartment = () => {
+    setValue(cityName, '', { shouldDirty: true })
+    clearErrors(cityName)
+  }
+
+  return <>
+    <SelectField label="Provincia" required error={errors?.province} {...register(provinceName, { onChange: changeProvince })}>
+      <option value="">Seleccioná una provincia</option>
+      {provinces.map((item) => <option key={item} value={item}>{item}</option>)}
+    </SelectField>
+    {province === 'Tucumán' ? <>
+      <SelectField label="Departamento" required error={errors?.department} {...register(departmentName, { onChange: changeDepartment })}>
+        <option value="">Seleccioná un departamento</option>
+        {tucumanDepartments.map((item) => <option key={item} value={item}>{item}</option>)}
+      </SelectField>
+      <Field label="Localidad" required autoComplete="address-level2" list={listId} placeholder={department ? 'Elegí o escribí una localidad' : 'Primero seleccioná un departamento'} disabled={!department} error={errors?.city} {...register(cityName)} />
+      <datalist id={listId}>{(tucumanLocalitiesByDepartment[department] || []).map((item) => <option key={item} value={item}/>)}</datalist>
+    </> : <Field label="Localidad" required autoComplete="address-level2" placeholder="Ingresá la localidad" error={errors?.city} {...register(cityName)} />}
+  </>
+}
+
+function serializePlace({ department, ...contact }) {
+  return { ...contact, city: department ? `${contact.city} · Departamento ${department}` : contact.city }
 }
 
 function StepHeading({ eyebrow, title, description }) {
@@ -94,9 +135,9 @@ function EnrollmentWizard({ adminMode = false }) {
   const [submission, setSubmission] = useState(null)
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const { register, control, watch, trigger, handleSubmit, formState: { errors } } = useForm({
+  const { register, control, watch, setValue, clearErrors, trigger, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(schema), mode: 'onTouched', shouldUnregister: false,
-    defaultValues: { guardian: { firstName: '', lastName: '', dni: '', birthDate: '', address: '', city: '', province: 'Tucumán', phone: '', email: '', relationship: '' }, affiliation: '', students: [emptyStudent()], acceptedTerms: false, acceptedPrivacy: false, confirmedAccuracy: false },
+    defaultValues: { guardian: { firstName: '', lastName: '', dni: '', birthDate: '', address: '', city: '', province: 'Tucumán', department: '', phone: '', email: '', relationship: '' }, affiliation: '', students: [emptyStudent()], acceptedTerms: false, acceptedPrivacy: false, confirmedAccuracy: false },
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'students' })
   const values = watch()
@@ -114,7 +155,7 @@ function EnrollmentWizard({ adminMode = false }) {
       setSubmitError('')
       setIsSubmitting(true)
       try {
-        const { data } = await api.post(adminMode ? '/admin/enrollments' : '/enrollments', payload)
+        const { data } = await api.post(adminMode ? '/admin/enrollments' : '/enrollments', { ...payload, guardian: serializePlace(payload.guardian), students: payload.students.map(serializePlace) })
         setSubmission(data.enrollment)
         
       } catch (error) {
@@ -135,13 +176,13 @@ function EnrollmentWizard({ adminMode = false }) {
   return <div className="wizard-page"><header className="wizard-topbar"><Link to={adminMode ? '/admin/dashboard' : '/'} className="brand"><span className="brand-logo-wrap"><img src="/utn-tuc.png" alt="Universidad Tecnológica Nacional"/></span><span className="brand-campus"><b>FRT</b><small>COLONIA DE VACACIONES</small></span></Link><Link to={adminMode ? '/admin/dashboard' : '/'} className="wizard-back"><ArrowLeft size={16}/> {adminMode ? 'Volver a administración' : 'Volver al inicio'}</Link></header><main className="wizard-shell"><div className="wizard-title-row"><div><span className="section-kicker">TEMPORADA 2026 / 2027</span><h1>{adminMode ? 'Alta manual' : 'Preinscripción'}</h1></div><span className="wizard-safe"><ShieldCheck size={16}/> Tus datos se completan de forma segura</span></div><div className="wizard-progress"><div className="progress-track"><span style={{ width: `${((step + 1) / steps.length) * 100}%` }}/></div><div className="step-dots">{steps.map((item, i) => <button type="button" key={item.title} className={`step-dot ${i === step ? 'active' : ''} ${i < step ? 'done' : ''}`} onClick={() => i < step && setStep(i)} aria-label={`Paso ${i + 1}: ${item.short}`}><span>{i < step ? <Check size={14}/> : i + 1}</span><small>{item.short}</small></button>)}</div></div>
 
   <form className="wizard-card" noValidate onSubmit={(event) => event.preventDefault()}>
-    {step === 0 && <><StepHeading eyebrow="PASO 1 DE 7 · ADULTO RESPONSABLE" title="¿Quién realiza la preinscripción?" description="Completá los datos del padre, madre o tutor responsable."/><div className="form-grid">{[['firstName','Nombre'],['lastName','Apellido'],['dni','DNI'],['birthDate','Fecha de nacimiento'],['address','Domicilio'],['city','Localidad'],['province','Provincia'],['phone','Teléfono celular'],['email','Correo electrónico']].map(([key,label]) => <Field key={key} label={label} required type={key === 'birthDate' ? 'date' : key === 'email' ? 'email' : 'text'} autoComplete={key === 'firstName' ? 'given-name' : key === 'lastName' ? 'family-name' : key === 'email' ? 'email' : undefined} placeholder={key === 'dni' ? 'Ej. 30123456' : ''} {...register(`guardian.${key}`)} error={errors.guardian?.[key]}/>) }<SelectField label="Parentesco con el alumno" required {...register('guardian.relationship')} error={errors.guardian?.relationship}><option value="">Seleccioná una opción</option>{['Padre','Madre','Tutor/a','Otro'].map((x)=><option key={x}>{x}</option>)}</SelectField></div></>}
+    {step === 0 && <><StepHeading eyebrow="PASO 1 DE 7 · ADULTO RESPONSABLE" title="¿Quién realiza la preinscripción?" description="Completá los datos del padre, madre o tutor responsable."/><div className="form-grid">{[['firstName','Nombre'],['lastName','Apellido'],['dni','DNI'],['birthDate','Fecha de nacimiento'],['address','Domicilio'],['phone','Teléfono celular'],['email','Correo electrónico']].map(([key,label]) => <Field key={key} label={label} required type={key === 'birthDate' ? 'date' : key === 'email' ? 'email' : 'text'} autoComplete={key === 'firstName' ? 'given-name' : key === 'lastName' ? 'family-name' : key === 'email' ? 'email' : undefined} placeholder={key === 'dni' ? 'Ej. 30123456' : ''} {...register(`guardian.${key}`)} error={errors.guardian?.[key]}/>) }<AddressFields name="guardian" register={register} watch={watch} setValue={setValue} clearErrors={clearErrors} errors={errors.guardian}/><SelectField label="Parentesco con el alumno" required {...register('guardian.relationship')} error={errors.guardian?.relationship}><option value="">Seleccioná una opción</option>{['Padre','Madre','Tutor/a','Otro'].map((x)=><option key={x}>{x}</option>)}</SelectField></div></>}
 
     {step === 1 && <><StepHeading eyebrow="PASO 2 DE 7 · VÍNCULO CON UTN" title="¿Cuál es tu vínculo con la UTN?" description="Esta respuesta determina la categoría de precio para cada alumno."/><div className="choice-grid affiliation-grid">{affiliations.map((item) => <label className={`choice-card ${values.affiliation === item.value ? 'selected' : ''}`} key={item.value}><input type="radio" value={item.value} {...register('affiliation')}/><span className="choice-check"><Check size={14}/></span><b>{item.label}</b><small>{item.detail}</small></label>)}</div>{errors.affiliation && <p className="field-error">{errors.affiliation.message}</p>}{familyNeedsReview && <div className="form-notice"><ShieldCheck size={18}/><span>El beneficio para familiares está pendiente de confirmación por la organización. Por ahora se muestra la tarifa de público general.</span></div>}</>}
 
-    {step === 2 && <><StepHeading eyebrow="PASO 3 DE 7 · DATOS DE ALUMNOS" title="¿A quiénes vamos a recibir?" description="Cada alumno tiene su propia ficha médica, actividades y período. Podés agregar más de uno."/>{fields.map((item, i) => <section className="student-form-card" key={item.id}><div className="student-card-title"><span className="student-index">{String(i + 1).padStart(2,'0')}</span><h3>Alumno/a {i + 1}</h3>{fields.length > 1 && <button type="button" className="icon-action remove-student" onClick={() => remove(i)} aria-label={`Quitar alumno ${i + 1}`}><Trash2 size={16}/></button>}</div><div className="form-grid">{[['firstName','Nombre'],['lastName','Apellido'],['dni','DNI'],['birthDate','Fecha de nacimiento'],['address','Domicilio'],['city','Localidad'],['province','Provincia']].map(([key,label]) => <Field key={key} label={label} required type={key === 'birthDate' ? 'date' : 'text'} {...register(changeStudent(i,key))} error={errors.students?.[i]?.[key]}/>) }<SelectField label="Género (opcional)" {...register(changeStudent(i,'gender'))}><option value="">Prefiero no indicarlo</option><option>Femenino</option><option>Masculino</option><option>Otro</option></SelectField></div></section>)}<button type="button" className="add-student" onClick={() => append(emptyStudent())}><Plus size={18}/> Agregar otro alumno</button></>}
+    {step === 2 && <><StepHeading eyebrow="PASO 3 DE 7 · DATOS DE ALUMNOS" title="¿A quiénes vamos a recibir?" description="Cada alumno tiene su propia ficha médica, actividades y período. Podés agregar más de uno."/>{fields.map((item, i) => <section className="student-form-card" key={item.id}><div className="student-card-title"><span className="student-index">{String(i + 1).padStart(2,'0')}</span><h3>Alumno/a {i + 1}</h3>{fields.length > 1 && <button type="button" className="icon-action remove-student" onClick={() => remove(i)} aria-label={`Quitar alumno ${i + 1}`}><Trash2 size={16}/></button>}</div><div className="form-grid">{[['firstName','Nombre'],['lastName','Apellido'],['dni','DNI'],['birthDate','Fecha de nacimiento'],['address','Domicilio'],].map(([key,label]) => <Field key={key} label={label} required type={key === 'birthDate' ? 'date' : 'text'} {...register(changeStudent(i,key))} error={errors.students?.[i]?.[key]}/>) }<AddressFields name={`students.${i}`} register={register} watch={watch} setValue={setValue} clearErrors={clearErrors} errors={errors.students?.[i]}/><SelectField label="Género (opcional)" {...register(changeStudent(i,'gender'))}><option value="">Prefiero no indicarlo</option><option>Femenino</option><option>Masculino</option><option>Otro</option></SelectField></div></section>)}<button type="button" className="add-student" onClick={() => append(emptyStudent())}><Plus size={18}/> Agregar otro alumno</button></>}
 
-    {step === 3 && <><StepHeading eyebrow="PASO 4 DE 7 · FICHA MÉDICA" title="Cuidamos su bienestar." description="La información médica es privada y se completará como ficha separada para cada alumno."/><div className="medical-private"><ShieldCheck size={18}/><span>Esta información no aparecerá en el resumen general. El acceso se limitará al personal autorizado.</span></div>{fields.map((item, i) => { const path = (key) => `students.${i}.medical.${key}`; const medical = values.students?.[i]?.medical ?? {}; return <section className="student-form-card medical-card" key={item.id}><div className="student-card-title"><span className="student-index"><HeartPulse size={15}/></span><h3>Ficha de {values.students?.[i]?.firstName || `alumno/a ${i + 1}`}</h3></div><label className="check-row no-medical"><input type="checkbox" {...register(path('noMedicalInfo'))}/><span>No posee información médica relevante para informar</span></label><div className={medical.noMedicalInfo ? 'medical-fields muted-fields' : 'medical-fields'}><div className="form-grid"><Field label="Obra social o cobertura" {...register(path('insurance'))}/><Field label="Número de afiliado" {...register(path('insuranceNumber'))}/><SelectField label="Grupo sanguíneo (si se conoce)" {...register(path('bloodType'))}><option value="">No lo sé / prefiero no indicarlo</option>{['0+','0−','A+','A−','B+','B−','AB+','AB−'].map((x)=><option key={x}>{x}</option>)}</SelectField></div><div className="medical-question"><div><b>¿Tiene alguna alergia?</b><YesNo register={register(path('hasAllergies'))}/></div>{medical.hasAllergies === 'Sí' && <Field label="¿Cuáles?" required {...register(path('allergies'))} error={errors.students?.[i]?.medical?.allergies}/>}</div><div className="medical-question"><div><b>¿Toma medicamentos habitualmente?</b><YesNo register={register(path('takesMedication'))}/></div>{medical.takesMedication === 'Sí' && <Field label="¿Cuáles y en qué dosis?" required {...register(path('medications'))} error={errors.students?.[i]?.medical?.medications}/>}</div><div className="medical-question"><div><b>¿Tiene alguna condición médica que deba conocer el equipo?</b><YesNo register={register(path('hasCondition'))}/></div>{medical.hasCondition === 'Sí' && <Field label="Describí la condición" required {...register(path('conditions'))} error={errors.students?.[i]?.medical?.conditions}/>}</div>{medical.hasCondition === 'Sí' && <Field label="Tratamientos actuales" {...register(path('treatments'))}/>}<div className="medical-question"><div><b>¿Tiene alguna restricción para realizar actividad física?</b><YesNo register={register(path('hasRestriction'))}/></div>{medical.hasRestriction === 'Sí' && <Field label="Describí la restricción" required {...register(path('restrictions'))} error={errors.students?.[i]?.medical?.restrictions}/>}</div><label className="form-field textarea-field"><span>Observaciones médicas importantes</span><textarea rows="3" {...register(path('observations'))}/></label></div><div className="emergency-contact"><h4>Contacto de emergencia alternativo</h4><div className="form-grid"><Field label="Nombre y apellido" {...register(path('emergencyName'))}/><Field label="Teléfono" type="tel" {...register(path('emergencyPhone'))}/><Field label="Relación con el alumno" {...register(path('emergencyRelationship'))}/></div></div></section>})}</>}
+    {step === 3 && <><StepHeading eyebrow="PASO 4 DE 7 · FICHA MÉDICA" title="Cuidamos su bienestar." description="La información médica es privada y se completará como ficha separada para cada alumno."/><div className="medical-private"><ShieldCheck size={18}/><span>Esta información no aparecerá en el resumen general. El acceso se limitará al personal autorizado.</span></div>{fields.map((item, i) => { const path = (key) => `students.${i}.medical.${key}`; const medical = values.students?.[i]?.medical ?? {}; return <section className="student-form-card medical-card" key={item.id}><div className="student-card-title"><span className="student-index"><HeartPulse size={15}/></span><h3>Ficha de {values.students?.[i]?.firstName || `alumno/a ${i + 1}`}</h3></div><label className="check-row no-medical"><input type="checkbox" {...register(path('noMedicalInfo'))}/><span>No posee información médica relevante para informar</span></label><div className={medical.noMedicalInfo ? 'medical-fields muted-fields' : 'medical-fields'}><div className="form-grid"><Field label="Obra social o cobertura" {...register(path('insurance'))}/><Field label="Número de afiliado" {...register(path('insuranceNumber'))}/><AddressFields name={`students.${i}`} register={register} watch={watch} setValue={setValue} clearErrors={clearErrors} errors={errors.students?.[i]}/><SelectField label="Grupo sanguíneo (si se conoce)" {...register(path('bloodType'))}><option value="">No lo sé / prefiero no indicarlo</option>{['0+','0−','A+','A−','B+','B−','AB+','AB−'].map((x)=><option key={x}>{x}</option>)}</SelectField></div><div className="medical-question"><div><b>¿Tiene alguna alergia?</b><YesNo register={register(path('hasAllergies'))}/></div>{medical.hasAllergies === 'Sí' && <Field label="¿Cuáles?" required {...register(path('allergies'))} error={errors.students?.[i]?.medical?.allergies}/>}</div><div className="medical-question"><div><b>¿Toma medicamentos habitualmente?</b><YesNo register={register(path('takesMedication'))}/></div>{medical.takesMedication === 'Sí' && <Field label="¿Cuáles y en qué dosis?" required {...register(path('medications'))} error={errors.students?.[i]?.medical?.medications}/>}</div><div className="medical-question"><div><b>¿Tiene alguna condición médica que deba conocer el equipo?</b><YesNo register={register(path('hasCondition'))}/></div>{medical.hasCondition === 'Sí' && <Field label="Describí la condición" required {...register(path('conditions'))} error={errors.students?.[i]?.medical?.conditions}/>}</div>{medical.hasCondition === 'Sí' && <Field label="Tratamientos actuales" {...register(path('treatments'))}/>}<div className="medical-question"><div><b>¿Tiene alguna restricción para realizar actividad física?</b><YesNo register={register(path('hasRestriction'))}/></div>{medical.hasRestriction === 'Sí' && <Field label="Describí la restricción" required {...register(path('restrictions'))} error={errors.students?.[i]?.medical?.restrictions}/>}</div><label className="form-field textarea-field"><span>Observaciones médicas importantes</span><textarea rows="3" {...register(path('observations'))}/></label></div><div className="emergency-contact"><h4>Contacto de emergencia alternativo</h4><div className="form-grid"><Field label="Nombre y apellido" {...register(path('emergencyName'))}/><Field label="Teléfono" type="tel" {...register(path('emergencyPhone'))}/><Field label="Relación con el alumno" {...register(path('emergencyRelationship'))}/></div></div></section>})}</>}
 
     {step === 4 && <><StepHeading eyebrow="PASO 5 DE 7 · ACTIVIDAD PREFERIDA" title="¿Qué le gusta hacer?" description="Elegí una o más actividades deportivas. Esta respuesta es opcional."/>{fields.map((item, i) => <section className="student-form-card" key={item.id}><div className="student-card-title"><span className="student-index">{String(i + 1).padStart(2,'0')}</span><h3>{values.students?.[i]?.firstName || `Alumno/a ${i + 1}`}</h3></div><div className="sport-grid">{sportOptions.map((sport) => <label className={`sport-option ${(values.students?.[i]?.activities || []).includes(sport) ? 'selected' : ''}`} key={sport}><input type="checkbox" value={sport} {...register(changeStudent(i,'activities'))}/><span className="sport-check"><Check size={13}/></span>{sport}</label>)}</div>{(values.students?.[i]?.activities || []).includes('Otra') && <Field label="¿Qué otra actividad?" {...register(changeStudent(i,'otherActivity'))}/>}</section>)}</>}
 

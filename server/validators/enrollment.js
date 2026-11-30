@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { pricingConfig } from '../config/pricing.js'
+import { argentinaProvinces } from '../config/argentina.js'
 
 const nonEmpty = (label, max = 120) => z.string().trim().min(1, `${label} es obligatorio`).max(max, `${label} supera el largo permitido`)
 const optionalText = (max = 120) => z.string().trim().max(max, 'El texto supera el largo permitido').optional().default('')
@@ -49,7 +50,7 @@ const student = z.object({
   birthDate,
   address: nonEmpty('El domicilio', 200),
   city: nonEmpty('La localidad', 100),
-  province: nonEmpty('La provincia', 100),
+  province: z.enum(argentinaProvinces, { error: 'Seleccioná una provincia válida' }),
   gender: optionalText(60),
   medical: medicalRecord,
   activities: z.array(activities).max(10, 'Elegí hasta 10 actividades').default([]),
@@ -70,7 +71,7 @@ export const enrollmentPayload = z.object({
     birthDate,
     address: nonEmpty('El domicilio', 200),
     city: nonEmpty('La localidad', 100),
-    province: nonEmpty('La provincia', 100),
+    province: z.enum(argentinaProvinces, { error: 'Seleccioná una provincia válida' }),
     phone: nonEmpty('El teléfono', 32).min(8, 'Ingresá un teléfono válido'),
     email: nonEmpty('El correo electrónico', 254).email('Ingresá un correo válido').transform((value) => value.toLowerCase()),
     relationship: z.enum(['Padre', 'Madre', 'Tutor/a', 'Otro']),
