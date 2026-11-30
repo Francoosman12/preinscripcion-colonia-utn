@@ -44,6 +44,7 @@ const enrollmentSchema = new mongoose.Schema({
   students: { type: [studentSchema], validate: [(students) => students.length > 0, 'Debe incluir al menos un alumno'] },
   totalPrice: { type: Number, required: true },
   status: { type: String, enum: ['pending_review', 'in_review', 'approved', 'rejected'], default: 'pending_review', index: true },
+  paymentStatus: { type: String, enum: ['pending_payment', 'partial', 'paid'], default: 'pending_payment', index: true },
   administrativeNotes: { type: String, default: '', maxlength: 5000 },
   consents: {
     terms: { type: consentSchema, required: true },

@@ -13,6 +13,7 @@ const router = Router()
 router.use(requireAdmin)
 router.use((req, res, next) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) ? requireTrustedOrigin(req, res, next) : next())
 const states = ['pending_review', 'in_review', 'approved', 'rejected']
+const paymentStates = ['pending_payment', 'partial', 'paid']
 const statuses = z.object({ status: z.enum(states), administrativeNotes: z.string().trim().max(5000).optional() })
 const text = (max) => z.string().trim().min(1).max(max)
 const optionalText = (max) => z.string().trim().max(max).optional().default('')
@@ -66,6 +67,7 @@ const safeEnrollment = (doc, includeFull = false) => ({
   })),
   totalPrice: doc.totalPrice,
   status: doc.status,
+  paymentStatus: paymentStates.includes(doc.paymentStatus) ? doc.paymentStatus : 'pending_payment',
   administrativeNotes: doc.administrativeNotes || '',
   ...(includeFull ? { guardianBirthDate: doc.guardian.birthDate, guardianAddress: doc.guardian.address, guardianCity: doc.guardian.city, guardianProvince: doc.guardian.province, guardianRelationship: doc.guardian.relationship, consents: doc.consents } : {}),
 })
@@ -224,6 +226,21 @@ router.patch('/enrollments/:id/status', requirePermission('enrollments:manage'),
     await enrollment.save()
     await AdminAudit.create({ adminId: req.admin._id, enrollmentId: enrollment._id, action: previous.status === enrollment.status ? 'notes_changed' : 'status_changed', before: previous, after: { status: enrollment.status } })
     return res.json({ enrollment: safeEnrollment(enrollment.toObject(), true) })
+  } catch (error) { return next(error) }
+})
+
+router.patch('/enrollments/:id/payment', requirePermission('enrollments:manage'), async (req, res, next) => {
+  if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(400).json({ error: 'Identificador inválido.' })
+  const parsed = z.object({ paymentStatus: z.enum(paymentStates) }).safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'Seleccioná un estado de pago válido.' })
+  try {
+    const enrollment = await Enrollment.findById(req.params.id)
+    if (!enrollment) return res.status(404).json({ error: 'No encontramos la preinscripción.' })
+    const previous = enrollment.paymentStatus || 'pending_payment'
+    enrollment.paymentStatus = parsed.data.paymentStatus
+    await enrollment.save()
+    await AdminAudit.create({ adminId: req.admin._id, enrollmentId: enrollment._id, action: 'payment_status_changed', before: { paymentStatus: previous }, after: { paymentStatus: enrollment.paymentStatus } })
+    return res.json({ id: String(enrollment._id), paymentStatus: enrollment.paymentStatus })
   } catch (error) { return next(error) }
 })
 

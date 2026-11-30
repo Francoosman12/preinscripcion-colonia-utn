@@ -136,6 +136,10 @@ html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width
 .admin-row-actions{display:flex;align-items:center;gap:5px}
 .admin-row-actions button{width:31px;height:31px;display:grid;place-items:center;border:1px solid #dce4eb;border-radius:4px;background:#fff;color:#52799f;cursor:pointer}
 .admin-row-actions button:hover{background:#eaf1f8;color:#263849}
+.payment-status-select{min-width:116px;min-height:34px;padding:0 8px;border:1px solid #d9e2ea;border-radius:4px;background:#fff;color:#40566c;font:600 9px 'DM Sans',sans-serif}
+.payment-status-select:disabled{opacity:.6;cursor:wait}
+.admin-mobile-payment{display:flex;flex-direction:column;gap:6px;padding:10px 3px 2px;color:#6e7e8e;font-size:9px;font-weight:700}
+.admin-mobile-payment select{width:100%;min-height:42px;padding:0 10px;border:1px solid #d9e2ea;border-radius:4px;background:#fff;color:#40566c;font:600 11px 'DM Sans',sans-serif}
 .admin-mobile-record{min-width:0}
 .admin-mobile-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 3px}
 .admin-mobile-actions button{min-height:42px;justify-content:center}
@@ -177,4 +181,8 @@ html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width
   .admin-edit-grid{grid-template-columns:minmax(0,1fr)}
   .admin-edit-wide{grid-column:auto}
   .admin-edit-actions{display:grid;grid-template-columns:1fr}
+}
+@media(max-width:760px){
+  .admin-sidebar .admin-nav-item,.admin-sidebar .admin-nav-item:not(.active){font-size:12px!important;justify-content:flex-start}
+  .admin-sidebar .admin-nav-item svg{flex:0 0 17px;width:17px;height:17px}
 }
