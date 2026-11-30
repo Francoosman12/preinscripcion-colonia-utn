@@ -22,6 +22,13 @@ export function requirePermission(permission) {
   }
 }
 
+export function requireMedicalManager(req, res, next) {
+  const canManage = req.admin?.permissions?.includes('medical:manage')
+    || (req.admin?.role === 'administrator' && req.admin?.permissions?.includes('medical:read'))
+  if (!canManage) return res.status(403).json({ error: 'Tu cuenta no tiene permiso para modificar fichas médicas.' })
+  return next()
+}
+
 export function requireTrustedOrigin(req, res, next) {
   const origin = req.get('origin')
   const allowed = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',').map((item) => item.trim())

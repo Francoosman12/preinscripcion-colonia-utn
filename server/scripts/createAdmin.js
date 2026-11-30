@@ -20,7 +20,7 @@ async function main() {
     const confirmation = await prompt.question('Repetí la contraseña para confirmar: ')
     if (password !== confirmation) throw new Error('Las contraseñas no coinciden.')
     const passwordHash = await bcrypt.hash(password, 12)
-    await Admin.create({ name, email, passwordHash, role: 'administrator', permissions: ['enrollments:read', 'enrollments:create', 'enrollments:manage', 'medical:read'], active: true })
+    await Admin.create({ name, email, passwordHash, role: 'administrator', permissions: ['enrollments:read', 'enrollments:create', 'enrollments:manage', 'medical:read', 'medical:manage'], active: true })
     console.log(`Cuenta administradora creada para ${email}.`)
   } finally {
     prompt.close()

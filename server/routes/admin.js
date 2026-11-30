@@ -3,16 +3,43 @@ import { z } from 'zod'
 import Enrollment from '../models/Enrollment.js'
 import MedicalRecord from '../models/MedicalRecord.js'
 import AdminAudit from '../models/AdminAudit.js'
-import { requireAdmin, requirePermission, requireTrustedOrigin } from '../middleware/adminAuth.js'
+import { requireAdmin, requireMedicalManager, requirePermission, requireTrustedOrigin } from '../middleware/adminAuth.js'
 import { enrollmentPayload } from '../validators/enrollment.js'
 import { createEnrollment, publicEnrollmentSummary } from '../services/enrollments.js'
 import { toCsvCell } from '../utils/csv.js'
+import { argentinaProvinces } from '../config/argentina.js'
 
 const router = Router()
 router.use(requireAdmin)
 router.use((req, res, next) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) ? requireTrustedOrigin(req, res, next) : next())
 const states = ['pending_review', 'in_review', 'approved', 'rejected']
 const statuses = z.object({ status: z.enum(states), administrativeNotes: z.string().trim().max(5000).optional() })
+const text = (max) => z.string().trim().min(1).max(max)
+const optionalText = (max) => z.string().trim().max(max).optional().default('')
+const editGuardian = z.object({
+  firstName: text(100), lastName: text(100), dni: z.string().regex(/^\d{7,8}$/),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), address: text(200), city: text(100),
+  province: z.enum(argentinaProvinces), phone: text(32).min(8), email: z.string().trim().email().max(254),
+})
+const editStudent = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/), firstName: text(100), lastName: text(100),
+  dni: z.string().regex(/^\d{7,8}$/), birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  address: text(200), city: text(100), province: z.enum(argentinaProvinces),
+  gender: optionalText(60), activities: z.array(z.string().trim().min(1).max(80)).max(10),
+})
+const enrollmentEdit = z.object({ guardian: editGuardian, guardianRelationship: z.enum(['Padre', 'Madre', 'Tutor/a', 'Otro']), students: z.array(editStudent).min(1).max(8) })
+const medicalEdit = z.object({
+  noMedicalInfo: z.boolean(), insurance: optionalText(120), insuranceNumber: optionalText(60), bloodType: optionalText(5),
+  hasAllergies: z.enum(['Sí', 'No']), allergies: optionalText(2000), takesMedication: z.enum(['Sí', 'No']), medications: optionalText(2000),
+  hasCondition: z.enum(['Sí', 'No']), conditions: optionalText(2000), treatments: optionalText(2000),
+  hasRestriction: z.enum(['Sí', 'No']), restrictions: optionalText(2000), observations: optionalText(4000),
+  emergencyName: optionalText(120), emergencyPhone: optionalText(32), emergencyRelationship: optionalText(80),
+}).superRefine((record, ctx) => {
+  if (record.noMedicalInfo) return
+  for (const [answer, field] of [['hasAllergies', 'allergies'], ['takesMedication', 'medications'], ['hasCondition', 'conditions'], ['hasRestriction', 'restrictions']]) {
+    if (record[answer] === 'Sí' && !record[field]) ctx.addIssue({ code: 'custom', path: [field], message: 'Completá el detalle correspondiente.' })
+  }
+})
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const maskDni = (value = '') => value.length < 4 ? '••••' : `${'•'.repeat(Math.max(4, value.length - 4))}${value.slice(-4)}`
 const waitForDrainOrClose = (res) => new Promise((resolve) => {
@@ -139,6 +166,48 @@ router.get('/enrollments/:id/medical', requirePermission('medical:read'), async 
     if (!enrollment) return res.status(404).json({ error: 'No encontramos la preinscripción.' })
     const byStudent = new Map(records.map((record) => [String(record.studentId), record]))
     return res.json({ records: enrollment.students.map((student) => ({ studentId: String(student._id), firstName: student.firstName, lastName: student.lastName, medical: byStudent.get(String(student._id)) || null })) })
+  } catch (error) { return next(error) }
+})
+
+router.patch('/enrollments/:id', requirePermission('enrollments:manage'), async (req, res, next) => {
+  if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(400).json({ error: 'Identificador inválido.' })
+  const parsed = enrollmentEdit.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'Revisá los datos de la ficha.', fields: parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })) })
+  try {
+    const enrollment = await Enrollment.findById(req.params.id)
+    if (!enrollment) return res.status(404).json({ error: 'No encontramos la preinscripción.' })
+    const incomingIds = parsed.data.students.map((student) => student.id)
+    const existingIds = enrollment.students.map((student) => String(student._id))
+    if (incomingIds.length !== existingIds.length || new Set(incomingIds).size !== incomingIds.length || incomingIds.some((studentId) => !existingIds.includes(studentId))) {
+      return res.status(400).json({ error: 'La ficha debe conservar los alumnos asociados a esta solicitud.' })
+    }
+    Object.assign(enrollment.guardian, parsed.data.guardian, { relationship: parsed.data.guardianRelationship })
+    for (const incoming of parsed.data.students) {
+      const student = enrollment.students.id(incoming.id)
+      const { id: _id, ...fields } = incoming
+      Object.assign(student, fields)
+    }
+    await enrollment.save()
+    await AdminAudit.create({ adminId: req.admin._id, enrollmentId: enrollment._id, action: 'enrollment_updated', after: { students: enrollment.students.length } })
+    return res.json({ enrollment: safeEnrollment(enrollment.toObject(), true) })
+  } catch (error) { return next(error) }
+})
+
+router.patch('/enrollments/:id/students/:studentId/medical', requireMedicalManager, async (req, res, next) => {
+  if (!/^[0-9a-fA-F]{24}$/.test(req.params.id) || !/^[0-9a-fA-F]{24}$/.test(req.params.studentId)) return res.status(400).json({ error: 'Identificador inválido.' })
+  const parsed = medicalEdit.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'Revisá los datos de la ficha médica.', fields: parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })) })
+  try {
+    const enrollment = await Enrollment.findById(req.params.id).select('students._id').lean()
+    if (!enrollment) return res.status(404).json({ error: 'No encontramos la preinscripción.' })
+    if (!enrollment.students.some((student) => String(student._id) === req.params.studentId)) return res.status(404).json({ error: 'El alumno no pertenece a esta solicitud.' })
+    const medical = await MedicalRecord.findOneAndUpdate(
+      { enrollmentId: req.params.id, studentId: req.params.studentId },
+      { $set: parsed.data, $setOnInsert: { enrollmentId: req.params.id, studentId: req.params.studentId } },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    ).lean()
+    await AdminAudit.create({ adminId: req.admin._id, enrollmentId: req.params.id, action: 'medical_updated', after: { studentId: req.params.studentId } })
+    return res.json({ medical })
   } catch (error) { return next(error) }
 })
 

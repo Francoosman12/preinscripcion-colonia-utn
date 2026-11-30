@@ -133,3 +133,48 @@ html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width
   .print-logo{width:35mm;height:15mm;overflow:hidden}
   .print-logo img{width:100%;height:100%;object-fit:contain;transform:none}
 }
+.admin-row-actions{display:flex;align-items:center;gap:5px}
+.admin-row-actions button{width:31px;height:31px;display:grid;place-items:center;border:1px solid #dce4eb;border-radius:4px;background:#fff;color:#52799f;cursor:pointer}
+.admin-row-actions button:hover{background:#eaf1f8;color:#263849}
+.admin-mobile-record{min-width:0}
+.admin-mobile-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 3px}
+.admin-mobile-actions button{min-height:42px;justify-content:center}
+.admin-mobile-quick{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;color:#537aa6;font-size:10px;font-weight:700}
+.quick-view-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:#14243480;backdrop-filter:blur(2px)}
+.quick-view-dialog{width:min(100%,560px);max-height:min(85dvh,760px);overflow:auto;background:#fff;border:1px solid #e1e8ee;border-radius:8px;box-shadow:0 24px 70px #101d2a3d;padding:22px}
+.quick-view-dialog>header,.quick-view-dialog>footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.quick-view-dialog>header{border-bottom:1px solid #e9edf1;padding-bottom:14px}
+.quick-view-dialog h2{font:800 20px Manrope;margin:5px 0 0;overflow-wrap:anywhere}
+.quick-view-close{width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:5px;background:#f1f5fa;color:#40566c;cursor:pointer;flex:0 0 auto}
+.quick-view-content{padding:16px 0}
+.quick-view-summary,.quick-view-student{display:flex;flex-direction:column;gap:5px;padding:14px 0;border-bottom:1px solid #edf0f3;color:#566b7f;font-size:11px;overflow-wrap:anywhere}
+.quick-view-summary b,.quick-view-student b{font:700 13px Manrope;color:#263849}
+.quick-view-dialog>footer{justify-content:flex-end;flex-wrap:wrap;padding-top:14px;border-top:1px solid #e9edf1}
+.enrollment-edit-form,.medical-edit-form{padding:20px;display:flex;flex-direction:column;gap:18px}
+.enrollment-edit-form fieldset{min-width:0;border:1px solid #e0e7ed;border-radius:5px;padding:16px}
+.enrollment-edit-form legend{padding:0 7px;font:700 12px Manrope;color:#40566c}
+.admin-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.admin-edit-field{min-width:0;display:flex;flex-direction:column;gap:6px;color:#566b7f;font-size:10px;font-weight:700}
+.admin-edit-field input,.admin-edit-field select{width:100%;min-width:0;height:42px;border:1px solid #d8e1e9;border-radius:4px;padding:0 10px;background:#fff;color:#263849;font:500 12px 'DM Sans',sans-serif}
+.admin-edit-field input:focus,.admin-edit-field select:focus{outline:2px solid #688db944;border-color:#688db9}
+.admin-edit-wide{grid-column:1/-1}
+.admin-edit-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.admin-edit-actions button{min-height:42px}
+.medical-record-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.medical-record-heading h3{overflow-wrap:anywhere}
+.medical-edit-form{margin-top:13px;padding:15px;border:1px solid #dbe4ec;border-radius:5px;background:#fbfcfd}
+.medical-edit-form h3{font:700 12px Manrope;margin:0}
+.medical-edit-check{display:flex;align-items:center;gap:8px;color:#4f6377;font-size:11px}
+.medical-edit-check input{width:17px;height:17px;accent-color:#688db9}
+@media(max-width:760px){
+  .quick-view-backdrop{padding:12px}
+  .quick-view-dialog{padding:17px;max-height:90dvh}
+  .quick-view-dialog>footer{display:grid;grid-template-columns:1fr}
+  .quick-view-dialog>footer button{width:100%;min-height:44px;justify-content:center}
+  .enrollment-edit-form,.medical-edit-form{padding:14px}
+  .enrollment-edit-form fieldset{padding:13px}
+  .medical-record-heading{align-items:flex-start;flex-direction:column}
+  .admin-edit-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-edit-wide{grid-column:auto}
+  .admin-edit-actions{display:grid;grid-template-columns:1fr}
+}
