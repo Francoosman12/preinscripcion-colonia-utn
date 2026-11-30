@@ -1,0 +1,7 @@
+.enrollment-number{display:flex;flex-direction:column;gap:5px;padding:15px 17px;background:#263849;color:#fff;border-radius:4px}
+.enrollment-number small{font:700 9px Manrope;letter-spacing:.13em;color:#c9d7e5}
+.enrollment-number b{font:800 21px Manrope;letter-spacing:.06em;color:#ff9800}
+.wizard-actions .button:disabled{opacity:.65;cursor:wait}
+.submit-error{border-color:#f1c7c2;background:#fff6f5;color:#9d3027}
+
+.wizard-topbar .brand-logo-wrap{width:170px;height:32px;overflow:visible;background:transparent}.wizard-topbar .brand-logo-wrap img{width:100%;height:100%;object-fit:contain;transform:none}@media(max-width:700px){.wizard-topbar .brand-logo-wrap{width:142px;height:28px}.wizard-topbar .brand-logo-wrap img{width:100%;height:100%;transform:none}}@media(max-width:600px){.wizard-topbar .brand-logo-wrap{width:105px;height:24px}.wizard-topbar .brand-campus{display:none}}

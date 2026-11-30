@@ -1,0 +1,152 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import Enrollment from '../models/Enrollment.js'
+import MedicalRecord from '../models/MedicalRecord.js'
+import AdminAudit from '../models/AdminAudit.js'
+import { requireAdmin, requirePermission, requireTrustedOrigin } from '../middleware/adminAuth.js'
+import { enrollmentPayload } from '../validators/enrollment.js'
+import { createEnrollment, publicEnrollmentSummary } from '../services/enrollments.js'
+import { toCsvCell } from '../utils/csv.js'
+
+const router = Router()
+router.use(requireAdmin)
+router.use((req, res, next) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) ? requireTrustedOrigin(req, res, next) : next())
+const states = ['pending_review', 'in_review', 'approved', 'rejected']
+const statuses = z.object({ status: z.enum(states), administrativeNotes: z.string().trim().max(5000).optional() })
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const maskDni = (value = '') => value.length < 4 ? '••••' : `${'•'.repeat(Math.max(4, value.length - 4))}${value.slice(-4)}`
+const waitForDrainOrClose = (res) => new Promise((resolve) => {
+  const cleanup = () => { res.off('drain', cleanup); res.off('close', cleanup); resolve() }
+  res.once('drain', cleanup)
+  res.once('close', cleanup)
+})
+const safeEnrollment = (doc, includeFull = false) => ({
+  id: String(doc._id),
+  enrollmentNumber: doc.enrollmentNumber,
+  createdAt: doc.createdAt,
+  guardian: { firstName: doc.guardian.firstName, lastName: doc.guardian.lastName, dni: includeFull ? doc.guardian.dni : maskDni(doc.guardian.dni), email: doc.guardian.email, phone: doc.guardian.phone },
+  affiliation: doc.affiliation,
+  category: doc.category,
+  students: doc.students.map((student) => ({ id: String(student._id), firstName: student.firstName, lastName: student.lastName, dni: includeFull ? student.dni : maskDni(student.dni), modality: student.modality, selectedMonth: student.selectedMonth, price: student.price })),
+  totalPrice: doc.totalPrice,
+  status: doc.status,
+  administrativeNotes: doc.administrativeNotes || '',
+  ...(includeFull ? { guardianBirthDate: doc.guardian.birthDate, guardianAddress: doc.guardian.address, guardianCity: doc.guardian.city, guardianProvince: doc.guardian.province, guardianRelationship: doc.guardian.relationship, consents: doc.consents } : {}),
+})
+
+router.get('/dashboard', requirePermission('enrollments:read'), async (_req, res, next) => {
+  try {
+    const [total, statusGroups, grouped] = await Promise.all([
+      Enrollment.countDocuments(),
+      Enrollment.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      Enrollment.aggregate([
+        { $unwind: '$students' },
+        { $group: { _id: { category: '$category', modality: '$students.modality', month: '$students.selectedMonth' }, students: { $sum: 1 } } },
+      ]),
+    ])
+    const totals = { students: 0, pending: 0, inReview: 0, approved: 0, rejected: 0, byModality: { season: 0, month: 0 }, byCategory: { general: 0, university: 0 }, byPeriod: {} }
+    for (const group of statusGroups) {
+      if (group._id === 'pending_review') totals.pending = group.count
+      if (group._id === 'in_review') totals.inReview = group.count
+      if (group._id === 'approved') totals.approved = group.count
+      if (group._id === 'rejected') totals.rejected = group.count
+    }
+    for (const group of grouped) {
+      totals.students += group.students
+      totals.byModality[group._id.modality] = (totals.byModality[group._id.modality] || 0) + group.students
+      totals.byCategory[group._id.category] = (totals.byCategory[group._id.category] || 0) + group.students
+      if (group._id.month) totals.byPeriod[group._id.month] = (totals.byPeriod[group._id.month] || 0) + group.students
+    }
+    return res.json({ enrollments: total, ...totals, breakdown: grouped.map((group) => ({ ...group._id, students: group.students })) })
+  } catch (error) { return next(error) }
+})
+
+router.get('/enrollments', requirePermission('enrollments:read'), async (req, res, next) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1)
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20))
+    const query = {}
+    if (states.includes(req.query.status)) query.status = req.query.status
+    if (['general', 'university'].includes(req.query.category)) query.category = req.query.category
+    if (['season', 'month'].includes(req.query.modality)) query['students.modality'] = req.query.modality
+    if (typeof req.query.period === 'string' && req.query.period) query['students.selectedMonth'] = req.query.period
+    if (typeof req.query.q === 'string' && req.query.q.trim()) {
+      const regex = new RegExp(escapeRegex(req.query.q.trim().slice(0, 80)), 'i')
+      query.$or = [{ 'guardian.firstName': regex }, { 'guardian.lastName': regex }, { 'guardian.dni': regex }, { 'students.firstName': regex }, { 'students.lastName': regex }, { 'students.dni': regex }, { enrollmentNumber: regex }]
+    }
+    const [docs, total] = await Promise.all([
+      Enrollment.find(query).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      Enrollment.countDocuments(query),
+    ])
+    return res.json({ items: docs.map((doc) => safeEnrollment(doc)), page, limit, total, pages: Math.ceil(total / limit) })
+  } catch (error) { return next(error) }
+})
+
+router.get('/enrollments/export.csv', requirePermission('enrollments:read'), async (_req, res, next) => {
+  try {
+    const rows = [['Número','Fecha','Responsable','Alumnos','Categoría','Modalidad','Período','Total','Estado']]
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', 'attachment; filename="preinscripciones.csv"')
+    res.write(`\uFEFF${rows[0].map(toCsvCell).join(',')}\r\n`)
+    const cursor = Enrollment.find({}).sort({ createdAt: -1 }).lean().cursor()
+    for await (const item of cursor) for (const student of item.students) {
+      const row = [item.enrollmentNumber, item.createdAt?.toISOString(), `${item.guardian.firstName} ${item.guardian.lastName}`, `${student.firstName} ${student.lastName}`, item.category, student.modality, student.selectedMonth, student.price.total, item.status]
+      if (res.destroyed) break
+      if (!res.write(`${row.map(toCsvCell).join(',')}\r\n`)) {
+        await waitForDrainOrClose(res)
+        if (res.destroyed) break
+      }
+    }
+    if (!res.destroyed) return res.end()
+    return undefined
+  } catch (error) { if (res.headersSent) return res.destroy(); return next(error) }
+})
+
+router.post('/enrollments', requirePermission('enrollments:create'), async (req, res, next) => {
+  const parsed = enrollmentPayload.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'Revisá los datos del formulario.', fields: parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })) })
+  try {
+    const enrollment = await createEnrollment(parsed.data)
+    return res.status(201).json({ enrollment: publicEnrollmentSummary(enrollment) })
+  } catch (error) { return next(error) }
+})
+
+router.get('/enrollments/:id', requirePermission('enrollments:read'), async (req, res, next) => {
+  try {
+    if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(400).json({ error: 'Identificador inválido.' })
+    const enrollment = await Enrollment.findById(req.params.id).lean()
+    if (!enrollment) return res.status(404).json({ error: 'No encontramos la preinscripción.' })
+    return res.json({ enrollment: safeEnrollment(enrollment, true) })
+  } catch (error) { return next(error) }
+})
+
+router.get('/enrollments/:id/medical', requirePermission('medical:read'), async (req, res, next) => {
+  try {
+    if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(400).json({ error: 'Identificador inválido.' })
+    const [enrollment, records] = await Promise.all([
+      Enrollment.findById(req.params.id).select('students._id students.firstName students.lastName').lean(),
+      MedicalRecord.find({ enrollmentId: req.params.id }).lean(),
+    ])
+    if (!enrollment) return res.status(404).json({ error: 'No encontramos la preinscripción.' })
+    const byStudent = new Map(records.map((record) => [String(record.studentId), record]))
+    return res.json({ records: enrollment.students.map((student) => ({ studentId: String(student._id), firstName: student.firstName, lastName: student.lastName, medical: byStudent.get(String(student._id)) || null })) })
+  } catch (error) { return next(error) }
+})
+
+router.patch('/enrollments/:id/status', requirePermission('enrollments:manage'), async (req, res, next) => {
+  const parsed = statuses.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'El estado o las observaciones no son válidos.' })
+  if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(400).json({ error: 'Identificador inválido.' })
+  try {
+    const enrollment = await Enrollment.findById(req.params.id)
+    if (!enrollment) return res.status(404).json({ error: 'No encontramos la preinscripción.' })
+    const previous = { status: enrollment.status }
+    enrollment.status = parsed.data.status
+    enrollment.administrativeNotes = parsed.data.administrativeNotes ?? enrollment.administrativeNotes ?? ''
+    await enrollment.save()
+    await AdminAudit.create({ adminId: req.admin._id, enrollmentId: enrollment._id, action: previous.status === enrollment.status ? 'notes_changed' : 'status_changed', before: previous, after: { status: enrollment.status } })
+    return res.json({ enrollment: safeEnrollment(enrollment.toObject(), true) })
+  } catch (error) { return next(error) }
+})
+
+export default router
