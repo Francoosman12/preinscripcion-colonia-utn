@@ -9,6 +9,14 @@ export async function requireAdmin(req, res, next) {
     const admin = await Admin.findOne({ _id: claims.sub, active: true }).select('name email role permissions active')
     if (!admin) return res.status(401).json({ error: 'La sesión ya no está activa.' })
     req.admin = admin
+    const refreshedToken = jwt.sign({ sub: admin.id }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '30m' })
+    res.cookie('colonia_admin', refreshedToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/api/admin',
+      maxAge: 30 * 60 * 1000,
+    })
     return next()
   } catch {
     return res.status(401).json({ error: 'La sesión venció. Volvé a ingresar.' })

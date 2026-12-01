@@ -37,6 +37,41 @@ export function AdminArea() {
     api.get('/admin/me').then(({ data }) => { if (mounted) setAdmin(data.admin) }).catch(() => { if (mounted) setAuthError(true) }).finally(() => { if (mounted) setLoading(false) })
     return () => { mounted = false }
   }, [])
+  useEffect(() => {
+    if (!admin) return undefined
+    const idleLimit = 30 * 60 * 1000
+    let lastActivity = Date.now()
+    let idleTimer
+    let mounted = true
+    const expireSession = () => {
+      api.post('/admin/logout').catch(() => {}).finally(() => {
+        if (!mounted) return
+        setAdmin(null)
+        navigate('/admin/login', { replace: true })
+      })
+    }
+    const resetIdleTimer = () => {
+      lastActivity = Date.now()
+      window.clearTimeout(idleTimer)
+      idleTimer = window.setTimeout(expireSession, idleLimit)
+    }
+    const heartbeat = window.setInterval(() => {
+      if (Date.now() - lastActivity < 5 * 60 * 1000) {
+        api.get('/admin/me').catch(() => {
+          if (mounted) { setAdmin(null); navigate('/admin/login', { replace: true }) }
+        })
+      }
+    }, 5 * 60 * 1000)
+    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll']
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, resetIdleTimer, { passive: true }))
+    resetIdleTimer()
+    return () => {
+      mounted = false
+      window.clearTimeout(idleTimer)
+      window.clearInterval(heartbeat)
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetIdleTimer))
+    }
+  }, [admin, navigate])
   if (loading) return <div className="admin-loading"><span/> Verificando acceso…</div>
   if (authError || !admin) return <Navigate to="/admin/login" replace state={{ from: location.pathname }}/>
   if (location.pathname.endsWith('/enrollments/new')) return <EnrollmentWizard adminMode />
@@ -69,7 +104,7 @@ function AdminShell({ admin, onLogout, children }) {
     </aside>
     {menuOpen && <button type="button" className="admin-sidebar-backdrop" onClick={closeMenu} aria-label="Cerrar menú de administración"/>}
     <main className="admin-main">
-      <header className="admin-topbar"><button type="button" className="admin-menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="admin-navigation" aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}>{menuOpen ? <X size={20}/> : <Menu size={20}/>}</button><div className="admin-topbar-brand"><small>COLONIA DE VACACIONES</small><b>UTN · Facultad Regional Tucumán</b></div><span className="admin-session"><span/> Sesión segura</span></header>
+      <header className="admin-topbar"><button type="button" className="admin-menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="admin-navigation" aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}>{menuOpen ? <X size={20}/> : <Menu size={20}/>}</button><div className="admin-topbar-brand"><small>COLONIA DE VACACIONES</small><b>UTN · Facultad Regional Tucumán</b></div></header>
       {children}
     </main>
   </div>
@@ -140,6 +175,8 @@ function AdminEnrollmentDetail({ admin }) {
   const location = useLocation()
   const [enrollment, setEnrollment] = useState(null)
   const [records, setRecords] = useState(null)
+  const [medicalLoading, setMedicalLoading] = useState(false)
+  const [medicalError, setMedicalError] = useState('')
   const [status, setStatus] = useState('pending_review')
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(true)
@@ -148,6 +185,7 @@ function AdminEnrollmentDetail({ admin }) {
   const [editingEnrollment, setEditingEnrollment] = useState(false)
   const [savingEnrollment, setSavingEnrollment] = useState(false)
   const [printMode, setPrintMode] = useState(location.state?.printMode || '')
+  const [queuedPrintMode, setQueuedPrintMode] = useState('')
   const navigate = useNavigate()
   useEffect(() => {
     if (!printMode || !enrollment) return undefined
@@ -156,8 +194,26 @@ function AdminEnrollmentDetail({ admin }) {
     window.addEventListener('afterprint', clearPrintMode, { once: true })
     return () => { cancelAnimationFrame(frame); window.removeEventListener('afterprint', clearPrintMode) }
   }, [printMode, enrollment])
-  useEffect(()=>{let alive=true;api.get(`/admin/enrollments/${id}`).then(({data})=>{if(alive){setEnrollment(data.enrollment);setStatus(data.enrollment.status);setNotes(data.enrollment.administrativeNotes||'')}}).catch((err)=>{if(alive)setError(err.response?.data?.error||'No se pudo cargar el detalle.')}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[id])
-  const loadMedical = async () => { try { setError(''); const {data}=await api.get(`/admin/enrollments/${id}/medical`);setRecords(data.records) } catch(err) {setError(err.response?.data?.error||'No se pudo cargar la ficha médica.')} }
+  useEffect(() => {
+    if (!queuedPrintMode) return
+    if (medicalError) { setQueuedPrintMode(''); return }
+    if (records !== null && !medicalLoading) { setPrintMode(queuedPrintMode); setQueuedPrintMode('') }
+  }, [queuedPrintMode, records, medicalLoading, medicalError])
+  useEffect(()=>{let alive=true;setLoading(true);setEnrollment(null);setRecords(null);setMedicalError('');setError('');api.get(`/admin/enrollments/${id}`).then(({data})=>{if(alive){setEnrollment(data.enrollment);setStatus(data.enrollment.status);setNotes(data.enrollment.administrativeNotes||'')}}).catch((err)=>{if(alive)setError(err.response?.data?.error||'No se pudo cargar el detalle.')}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[id])
+  useEffect(() => {
+    if (!enrollment) return undefined
+    let alive = true
+    setMedicalLoading(true)
+    setMedicalError('')
+    api.get(`/admin/enrollments/${id}/medical`).then(({ data }) => { if (alive) setRecords(data.records) }).catch((err) => { if (alive) setMedicalError(err.response?.data?.error || 'No se pudo cargar la ficha médica.') }).finally(() => { if (alive) setMedicalLoading(false) })
+    return () => { alive = false }
+  }, [id, enrollment?.id])
+  const loadMedical = async () => { setMedicalLoading(true); setMedicalError(''); try { const {data}=await api.get(`/admin/enrollments/${id}/medical`);setRecords(data.records) } catch(err) {setMedicalError(err.response?.data?.error||'No se pudo cargar la ficha médica.')} finally {setMedicalLoading(false)} }
+  const requestPrint = (mode) => {
+    if (records !== null && !medicalLoading) { setPrintMode(mode); return }
+    setQueuedPrintMode(mode)
+    if (!medicalLoading) loadMedical()
+  }
   const saveEnrollmentEdit = async (payload) => { setSavingEnrollment(true); setError(''); try { const { data } = await api.patch(`/admin/enrollments/${id}`, payload); setEnrollment(data.enrollment); setEditingEnrollment(false) } catch (err) { setError(err.response?.data?.error || 'No se pudieron guardar los datos de inscripción.') } finally { setSavingEnrollment(false) } }
   const saveMedicalEdit = async (studentId, payload) => { const { data } = await api.patch(`/admin/enrollments/${id}/students/${studentId}/medical`, payload); setRecords((current) => (current || []).map((item) => item.studentId === studentId ? { ...item, medical: data.medical } : item)) }
   const saveStatus = async (event) => { event.preventDefault();setSaved(false);try{const {data}=await api.patch(`/admin/enrollments/${id}/status`,{status,administrativeNotes:notes});setEnrollment(data.enrollment);setSaved(true)}catch(err){setError(err.response?.data?.error||'No se pudieron guardar los cambios.')} }
@@ -165,10 +221,10 @@ function AdminEnrollmentDetail({ admin }) {
   if(!enrollment)return <div className="admin-content"><div className="admin-error">{error||'No encontramos la preinscripción.'}</div><button className="admin-secondary" onClick={()=>navigate('/admin/dashboard')}>Volver al dashboard</button></div>
   const medicalById = new Map((records||[]).map((record)=>[record.studentId,record.medical]))
   const canEditMedical = admin.permissions?.includes('medical:read') && (admin.permissions?.includes('medical:manage') || admin.role === 'administrator')
-  return <section className={`admin-content admin-detail-page${printMode ? ` print-mode-${printMode}` : ''}`}><div className="admin-breadcrumb"><Link to="/admin/dashboard"><ArrowLeft size={15}/> Preinscripciones</Link><span>/</span><b>{enrollment.enrollmentNumber}</b></div><div className="admin-page-heading"><div><span className="admin-kicker">DETALLE DE SOLICITUD</span><h1>{enrollment.guardian.firstName} {enrollment.guardian.lastName}</h1><p>{enrollment.enrollmentNumber} · Recibida el {formatDate(enrollment.createdAt)}</p></div><div className="admin-heading-actions print-actions"><button className="admin-secondary" onClick={() => setEditingEnrollment((value) => !value)}><Pencil size={16}/>{editingEnrollment ? 'Cancelar edición' : 'Editar ficha de inscripción'}</button><button className="admin-secondary" onClick={loadMedical}><HeartPulse size={16}/> {records?'Actualizar ficha médica':'Cargar ficha médica'}</button><button className="admin-secondary" onClick={()=>setPrintMode('enrollment')}><Printer size={16}/> Imprimir inscripción</button><button className="admin-secondary" onClick={()=>setPrintMode('medical')} disabled={!records}><HeartPulse size={16}/> Imprimir fichas médicas</button><button className="admin-primary" onClick={()=>setPrintMode('all')} disabled={!records}><Download size={16}/> Imprimir / guardar PDF completo</button></div></div>{error&&<div className="admin-error" role="alert">{error}</div>}
+  return <section className={`admin-content admin-detail-page${printMode ? ` print-mode-${printMode}` : ''}`}><div className="admin-breadcrumb"><Link to="/admin/dashboard"><ArrowLeft size={15}/> Preinscripciones</Link><span>/</span><b>{enrollment.enrollmentNumber}</b></div><div className="admin-page-heading"><div><span className="admin-kicker">DETALLE DE SOLICITUD</span><h1>{enrollment.guardian.firstName} {enrollment.guardian.lastName}</h1><p>{enrollment.enrollmentNumber} · Recibida el {formatDate(enrollment.createdAt)}</p></div><div className="admin-heading-actions print-actions"><button className="admin-secondary" onClick={() => setEditingEnrollment((value) => !value)}><Pencil size={16}/>{editingEnrollment ? 'Cancelar edición' : 'Editar ficha de inscripción'}</button><button className="admin-secondary" onClick={loadMedical} disabled={medicalLoading}><HeartPulse size={16}/>{medicalLoading ? 'Cargando ficha médica…' : records ? 'Actualizar ficha médica' : 'Reintentar ficha médica'}</button><button className="admin-secondary" onClick={()=>setPrintMode('enrollment')}><Printer size={16}/> Imprimir inscripción</button><button className="admin-secondary" onClick={()=>requestPrint('medical')}><HeartPulse size={16}/> Imprimir fichas médicas</button><button className="admin-primary" onClick={()=>requestPrint('all')}><Download size={16}/> Imprimir / guardar PDF completo</button></div></div>{error&&<div className="admin-error" role="alert">{error}</div>}
     {editingEnrollment ? <EnrollmentEditForm enrollment={enrollment} saving={savingEnrollment} onCancel={() => setEditingEnrollment(false)} onSave={saveEnrollmentEdit}/> : <div className="detail-columns"><div className="detail-main"><article className="admin-panel detail-card"><div className="admin-panel-heading"><div><h2>Ficha de inscripción · adulto responsable</h2><p>Datos de contacto, domicilio y estado de solicitud</p></div><span className={`status-pill status-${enrollment.status}`}>{statusLabels[enrollment.status]}</span></div><div className="detail-data-grid"><Data label="Nombre completo" value={`${enrollment.guardian.firstName} ${enrollment.guardian.lastName}`}/><Data label="DNI" value={enrollment.guardian.dni}/><Data label="Fecha de nacimiento" value={formatDate(enrollment.guardianBirthDate)}/><Data label="Parentesco" value={enrollment.guardianRelationship}/><Data label="Correo" value={enrollment.guardian.email}/><Data label="Teléfono" value={enrollment.guardian.phone}/><Data label="Domicilio" value={`${enrollment.guardianAddress}, ${enrollment.guardianCity}, ${enrollment.guardianProvince}`}/><Data label="Vínculo UTN" value={enrollment.affiliation}/></div></article>
     <article className="admin-panel detail-card"><div className="admin-panel-heading"><div><h2>Alumnos ({enrollment.students.length})</h2><p>Ficha de inscripción · período, modalidad e importe individual</p></div></div>{enrollment.students.map((student)=><div className="detail-student" key={student.id}><div className="detail-student-head"><div><b>{student.firstName} {student.lastName}</b><small>DNI {student.dni} · Nacimiento {formatDate(student.birthDate)}</small></div><strong>{formatARS(student.price?.total)}</strong></div><div className="detail-data-grid"><Data label="Domicilio" value={[student.address,student.city,student.province].filter(Boolean).join(', ')}/><Data label="Género" value={student.gender||'No informado'}/><Data label="Actividades preferidas" value={(student.activities||[]).join(', ')||'Sin preferencia indicada'}/><Data label="Modalidad" value={student.modality==='season'?'Temporada completa':enrollmentConfig.periods.find((p)=>p.value===student.selectedMonth)?.label}/><Data label="Colonia" value={formatARS(student.price?.base)}/><Data label="Seguro" value={formatARS(student.price?.insurance)}/></div></div>)}</article>
-    <article className="admin-panel detail-card"><div className="admin-panel-heading"><div><h2>Ficha médica</h2><p>Datos sensibles · permiso específico</p></div><HeartPulse size={18}/></div>{!records?<div className="medical-locked"><ShieldCheck size={22}/><p>La ficha médica se solicita por separado y solo se muestra a cuentas con permiso médico.</p><button className="admin-secondary" onClick={loadMedical}>Cargar ficha protegida</button></div>:records.map((record)=>{const student=enrollment.students.find((s)=>s.id===record.studentId);return <MedicalCard key={record.studentId} record={record.medical} student={student} onSave={saveMedicalEdit} canEdit={canEditMedical}/>})}</article>
+    <article className="admin-panel detail-card"><div className="admin-panel-heading"><div><h2>Ficha médica</h2><p>Datos sensibles · permiso específico</p></div><HeartPulse size={18}/></div>{medicalLoading&&!records?<div className="medical-locked"><ShieldCheck size={22}/><p>Cargando la ficha médica protegida…</p></div>:medicalError?<div className="medical-locked"><ShieldCheck size={22}/><p>{medicalError}</p><button className="admin-secondary" onClick={loadMedical}>Reintentar carga</button></div>:!records?<div className="medical-locked"><ShieldCheck size={22}/><p>La ficha médica estará disponible cuando se complete su carga.</p><button className="admin-secondary" onClick={loadMedical}>Cargar ficha protegida</button></div>:records.map((record)=>{const student=enrollment.students.find((s)=>s.id===record.studentId);return <MedicalCard key={record.studentId} record={record.medical} student={student} onSave={saveMedicalEdit} canEdit={canEditMedical}/>})}</article>
     <article className="admin-panel detail-card"><div className="admin-panel-heading"><div><h2>Consentimientos</h2><p>Versiones y fecha registrada</p></div></div><div className="consent-admin-grid">{[['Términos',enrollment.consents.terms],['Privacidad',enrollment.consents.privacy],['Datos correctos',enrollment.consents.accuracy]].map(([label,item])=><Data key={label} label={label} value={item?.accepted?`Aceptado · v${item.version} · ${new Date(item.acceptedAt).toLocaleString('es-AR')}`:'Pendiente'}/>)}</div></article></div>
     <aside className="admin-panel status-edit-card"><div className="admin-panel-heading"><div><h2>Seguimiento</h2><p>Estado y notas internas</p></div></div><form onSubmit={saveStatus}><label>Estado<select value={status} onChange={(e)=>setStatus(e.target.value)}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label>Observaciones administrativas<textarea rows="6" value={notes} onChange={(e)=>setNotes(e.target.value)} placeholder="Notas para el equipo…"/></label>{saved&&<p className="saved-message"><CheckCircle2 size={15}/> Cambios guardados</p>}<button className="admin-primary">Guardar cambios</button></form></aside></div>}
     <div className="print-area">{enrollment.students.map((student,index)=><Fragment key={student.id}><EnrollmentPrintSheet student={student} enrollment={enrollment} index={index+1} total={enrollment.students.length}/>{records&&<MedicalPrintSheet student={student} enrollment={enrollment} record={medicalById.get(student.id)} index={index+1} total={enrollment.students.length}/>}</Fragment>)}</div>
