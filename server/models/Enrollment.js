@@ -26,6 +26,8 @@ const studentSchema = new mongoose.Schema({
   otherActivity: { type: String, default: '' },
   modality: { type: String, enum: ['season', 'month'], required: true },
   selectedMonth: { type: String, default: '' },
+  periodStartDate: { type: String, default: '' },
+  periodEndDate: { type: String, default: '' },
   price: {
     category: { type: String, enum: ['general', 'university'], required: true },
     base: { type: Number, required: true },

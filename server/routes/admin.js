@@ -26,7 +26,16 @@ const editStudent = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/), firstName: text(100), lastName: text(100),
   dni: z.string().regex(/^\d{7,8}$/), birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   address: text(200), city: text(100), province: z.enum(argentinaProvinces),
-  gender: optionalText(60), activities: z.array(z.string().trim().min(1).max(80)).max(10),
+  gender: optionalText(60), activities: z.array(z.string().trim().min(1).max(80)).max(10), modality: z.enum(['season', 'month']),
+  periodStartDate: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).optional().default(''),
+  periodEndDate: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).optional().default(''),
+}).superRefine((student, ctx) => {
+  if (student.modality !== 'month') return
+  if (!student.periodStartDate) ctx.addIssue({ code: 'custom', path: ['periodStartDate'], message: 'Indicá desde qué fecha asistirá.' })
+  if (!student.periodEndDate) ctx.addIssue({ code: 'custom', path: ['periodEndDate'], message: 'Indicá hasta qué fecha asistirá.' })
+  if (student.periodStartDate && student.periodEndDate && student.periodEndDate < student.periodStartDate) {
+    ctx.addIssue({ code: 'custom', path: ['periodEndDate'], message: 'La fecha hasta debe ser igual o posterior a la fecha desde.' })
+  }
 })
 const enrollmentEdit = z.object({ guardian: editGuardian, guardianRelationship: z.enum(['Padre', 'Madre', 'Tutor/a', 'Otro']), students: z.array(editStudent).min(1).max(8) })
 const medicalEdit = z.object({
@@ -58,7 +67,7 @@ const safeEnrollment = (doc, includeFull = false) => ({
   students: doc.students.map((student) => ({
     id: String(student._id), firstName: student.firstName, lastName: student.lastName,
     dni: includeFull ? student.dni : maskDni(student.dni), modality: student.modality,
-    selectedMonth: student.selectedMonth, price: student.price,
+    selectedMonth: student.selectedMonth, periodStartDate: student.periodStartDate || '', periodEndDate: student.periodEndDate || '', price: student.price,
     ...(includeFull ? {
       birthDate: student.birthDate, address: student.address, city: student.city,
       province: student.province, gender: student.gender || '',
