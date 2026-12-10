@@ -134,3 +134,17 @@ html.reveal-ready .site-header[data-reveal]{--reveal-delay:60ms}
   .ball-two{transform:translate3d(var(--pointer-x,0px),var(--pointer-y,0px),0);transition:transform 230ms ease-out}
 }
 @media(hover:hover) and (pointer:fine) and (max-width:600px){.hero-art{transform:translate3d(var(--hero-pointer-x,0px),calc(var(--hero-parallax-offset,0px) * .38 + var(--hero-pointer-y,0px)),0)}}
+
+.price-card .price-total{margin-bottom:5px}
+.price-insurance{display:flex;align-items:baseline;gap:5px;margin-bottom:17px}
+.price-insurance b{font:700 14px Manrope}
+.price-insurance span{font-size:10px;color:#647486}
+.price-featured .price-insurance span{color:#c9d7e5}
+.month-prices>.month-price-option{display:block;border-bottom:1px solid #e6e9e3;padding-bottom:9px}
+.month-prices>.month-price-option:last-child{border-bottom:0}
+.month-price-heading{margin-bottom:6px}
+.month-price-amount,.month-price-insurance{display:flex;align-items:baseline;gap:6px}
+.month-price-amount b{font:700 21px Manrope;color:#263849}
+.month-price-amount span,.month-price-insurance span{font-size:10px;color:#647486}
+.month-price-insurance{margin-top:2px}
+.month-price-insurance b{font:700 12px Manrope;color:#263849}
