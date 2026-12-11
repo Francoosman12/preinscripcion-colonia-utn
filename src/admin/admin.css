@@ -186,3 +186,64 @@ html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width
   .admin-sidebar .admin-nav-item,.admin-sidebar .admin-nav-item:not(.active){font-size:12px!important;justify-content:flex-start}
   .admin-sidebar .admin-nav-item svg{flex:0 0 17px;width:17px;height:17px}
 }
+
+.age-groups-panel{padding:18px 20px;margin-top:15px}
+.age-groups-heading{align-items:flex-start}
+.age-groups-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.age-groups-actions button{min-height:38px;white-space:nowrap}
+.age-groups-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:16px}
+.age-group-card{min-width:0;padding:15px;border:1px solid #e2e8ee;border-radius:5px;background:#fff}
+.age-group-card>header,.age-birthday-list>header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:11px;border-bottom:1px solid #edf0f3}
+.age-group-card h3,.age-birthday-list h3{margin:0;font:700 14px Manrope;overflow-wrap:anywhere}
+.age-group-card header p,.age-birthday-list header p{margin:5px 0 0;color:#8291a0;font-size:10px}
+.age-group-count{min-width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#e6eef7;color:#466d96;font:800 12px Manrope}
+.age-group-card>ul,.age-group-outside ul,.age-birthday-list>ul{max-height:250px;overflow:auto;list-style:none;padding:0;margin:6px 0 0}
+.age-group-card li,.age-group-outside li,.age-birthday-list li{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f4;color:#52677a;font-size:10px}
+.age-group-card li:last-child,.age-group-outside li:last-child,.age-birthday-list li:last-child{border-bottom:0}
+.age-group-card li span,.age-group-outside li span,.age-birthday-list li span{overflow-wrap:anywhere}
+.age-group-card li b,.age-group-outside li b,.age-birthday-list li b{flex:0 0 auto;color:#8291a0;font-size:9px}
+.age-group-empty{margin:13px 0 2px;color:#8291a0;font-size:10px}
+.age-group-name-field{display:flex;flex-direction:column;gap:5px;color:#788797;font-size:9px;font-weight:700}
+.age-group-name-field input{width:100%;min-width:0;height:37px;padding:0 9px;border:1px solid #d8e1e9;border-radius:4px;color:#263849;font:700 12px Manrope}
+.age-group-name-field input:focus{outline:2px solid #688db955;border-color:#688db9}
+.age-group-outside{margin-top:12px;padding:12px 14px;border:1px solid #e2e8ee;border-radius:5px;background:#f8fafc}
+.age-group-outside summary{cursor:pointer;color:#53677a;font-size:10px;font-weight:700}
+.age-group-outside ul{max-height:180px;margin-top:8px}
+.age-groups-loading{display:flex;align-items:center;gap:9px;padding:24px;color:#788797;font-size:11px}
+.age-groups-loading span{width:15px;height:15px;border:2px solid #ccd8e3;border-top-color:#688db9;border-radius:50%;animation:admin-spin .8s linear infinite}
+.age-groups-print-area{display:none}
+.age-birthday-list{margin-top:17px;padding-top:16px;border-top:1px solid #e8edf1}
+.age-birthday-list>ul{max-height:280px}
+.age-birthday-list li b{white-space:nowrap}
+@media(max-width:900px){.age-groups-grid{grid-template-columns:1fr}.age-group-card>ul{max-height:220px}}
+@media(max-width:760px){
+  .age-groups-panel{padding:15px 12px}
+  .age-groups-heading{display:flex;flex-direction:column;gap:13px}
+  .age-groups-actions{display:grid;width:100%;grid-template-columns:1fr}
+  .age-groups-actions button{width:100%;min-height:44px;justify-content:center}
+  .age-groups-grid{gap:9px}
+  .age-group-card{padding:13px}
+  .age-group-card>ul{max-height:260px}
+  .age-birthday-list li{gap:8px}
+  .age-birthday-list li b{white-space:normal;text-align:right}
+}
+@media print{
+  body:has(.age-roster-print-mode) *{visibility:hidden!important}
+  .age-roster-print-mode .age-groups-print-area,.age-roster-print-mode .age-groups-print-area *{visibility:visible!important}
+  .age-roster-print-mode .age-groups-print-area{display:block!important;position:absolute;inset:0 auto auto 0;width:100%;padding:0;color:#111;background:#fff;font:10pt Arial,sans-serif}
+  body:has(.age-roster-print-mode) .admin-shell,body:has(.age-roster-print-mode) .admin-main{height:auto;min-height:0;overflow:visible}
+  .age-groups-print-area>header{padding-bottom:5mm;border-bottom:2px solid #263849}
+  .age-groups-print-area>header>span{font-size:8pt;letter-spacing:.08em;color:#51677d}
+  .age-groups-print-area>header h1{margin:3mm 0 1.5mm;font-size:19pt}
+  .age-groups-print-area>header p{margin:0;color:#657588;font-size:9pt}
+  .age-groups-print-area>section{margin-top:7mm;break-inside:avoid}
+  .age-print-group-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8mm;margin-bottom:2mm}
+  .age-print-group-heading h2{margin:0;font-size:12pt;color:#263849}
+  .age-print-group-heading>b{font-size:9pt;color:#657588}
+  .age-groups-print-area table{width:100%;border-collapse:collapse}
+  .age-groups-print-area th,.age-groups-print-area td{padding:2mm 3mm;border-bottom:1px solid #dce2e7;text-align:left;font-size:9pt}
+  .age-groups-print-area th{background:#f1f5f8;font-size:8pt;color:#51677d}
+  .age-groups-print-area th:first-child,.age-groups-print-area td:first-child{width:12mm}
+  .age-groups-print-area th:last-child,.age-groups-print-area td:last-child{width:28mm}
+  .age-groups-print-area footer{margin-top:8mm;padding-top:3mm;border-top:1px solid #cbd3da;color:#657588;font-size:8pt}
+}

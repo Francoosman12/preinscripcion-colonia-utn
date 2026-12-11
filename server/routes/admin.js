@@ -3,9 +3,11 @@ import { z } from 'zod'
 import Enrollment from '../models/Enrollment.js'
 import MedicalRecord from '../models/MedicalRecord.js'
 import AdminAudit from '../models/AdminAudit.js'
+import AdminSettings from '../models/AdminSettings.js'
 import { requireAdmin, requireMedicalManager, requirePermission, requireTrustedOrigin } from '../middleware/adminAuth.js'
 import { enrollmentPayload } from '../validators/enrollment.js'
 import { createEnrollment, publicEnrollmentSummary } from '../services/enrollments.js'
+import { ageGroupDefinitions, findSeasonBirthdays, getArgentinaCurrentDate, groupStudentsByAge, seasonPeriod } from '../services/ageGroups.js'
 import { toCsvCell } from '../utils/csv.js'
 import { argentinaProvinces } from '../config/argentina.js'
 
@@ -15,6 +17,15 @@ router.use((req, res, next) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.m
 const states = ['pending_review', 'in_review', 'approved', 'rejected']
 const paymentStates = ['pending_payment', 'partial', 'paid']
 const statuses = z.object({ status: z.enum(states), administrativeNotes: z.string().trim().max(5000).optional() })
+const ageGroupNames = z.array(z.object({
+  id: z.enum(['younger', 'middle', 'older']),
+  name: z.string().trim().min(1).max(60),
+}).strict()).length(ageGroupDefinitions.length).superRefine((groups, ctx) => {
+  const ids = new Set(groups.map(({ id }) => id))
+  if (ids.size !== ageGroupDefinitions.length || ageGroupDefinitions.some(({ id }) => !ids.has(id))) {
+    ctx.addIssue({ code: 'custom', message: 'Deben incluirse los tres grupos de edades.' })
+  }
+})
 const text = (max) => z.string().trim().min(1).max(max)
 const optionalText = (max) => z.string().trim().max(max).optional().default('')
 const editGuardian = z.object({
@@ -79,6 +90,36 @@ const safeEnrollment = (doc, includeFull = false) => ({
   paymentStatus: paymentStates.includes(doc.paymentStatus) ? doc.paymentStatus : 'pending_payment',
   administrativeNotes: doc.administrativeNotes || '',
   ...(includeFull ? { guardianBirthDate: doc.guardian.birthDate, guardianAddress: doc.guardian.address, guardianCity: doc.guardian.city, guardianProvince: doc.guardian.province, guardianRelationship: doc.guardian.relationship, consents: doc.consents } : {}),
+})
+
+router.get('/age-groups', requirePermission('enrollments:read'), async (_req, res, next) => {
+  try {
+    const referenceDate = getArgentinaCurrentDate()
+    const [settings, students] = await Promise.all([
+      AdminSettings.findOne({ key: 'age-groups' }).select('ageGroups').lean(),
+      (async () => {
+        const result = []
+        const cursor = Enrollment.find({}).select('students.firstName students.lastName students.birthDate').lean().cursor()
+        for await (const enrollment of cursor) result.push(...enrollment.students)
+        return result
+      })(),
+    ])
+    const { groups, outsideRange } = groupStudentsByAge(students, settings?.ageGroups || [], referenceDate)
+    return res.json({ referenceDate, seasonPeriod, groups, outsideRange, seasonBirthdays: findSeasonBirthdays(students) })
+  } catch (error) { return next(error) }
+})
+
+router.patch('/age-groups/names', requirePermission('enrollments:manage'), async (req, res, next) => {
+  const parsed = ageGroupNames.safeParse(req.body?.groups)
+  if (!parsed.success) return res.status(400).json({ error: 'Revisá los nombres de los tres grupos. Cada nombre debe tener entre 1 y 60 caracteres.' })
+  try {
+    const settings = await AdminSettings.findOneAndUpdate(
+      { key: 'age-groups' },
+      { $set: { ageGroups: parsed.data } },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    ).select('ageGroups').lean()
+    return res.json({ groups: settings.ageGroups })
+  } catch (error) { return next(error) }
 })
 
 router.get('/dashboard', requirePermission('enrollments:read'), async (_req, res, next) => {

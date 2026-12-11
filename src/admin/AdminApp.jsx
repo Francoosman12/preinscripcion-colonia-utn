@@ -10,6 +10,7 @@ import './admin.css'
 const statusLabels = { pending_review: 'Pendiente', in_review: 'En revisión', approved: 'Aprobada', rejected: 'Rechazada' }
 const paymentLabels = { pending_payment: 'Falta pagar', partial: 'Pago parcial', paid: 'Pagado' }
 const formatDate = (value) => value ? new Date(value).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
+const formatISODate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : '—'
 
 export function AdminLogin() {
   const [email, setEmail] = useState('')
@@ -75,7 +76,7 @@ export function AdminArea() {
   if (loading) return <div className="admin-loading"><span/> Verificando acceso…</div>
   if (authError || !admin) return <Navigate to="/admin/login" replace state={{ from: location.pathname }}/>
   if (location.pathname.endsWith('/enrollments/new')) return <EnrollmentWizard adminMode />
-  return <AdminShell admin={admin} onLogout={async () => { await api.post('/admin/logout').catch(()=>{}); navigate('/admin/login',{replace:true}) }}><Routes><Route index element={<Navigate to="dashboard" replace/>}/><Route path="dashboard" element={<AdminDashboard summaryOnly/>}/><Route path="enrollments" element={<AdminDashboard/>}/><Route path="enrollments/:id" element={<AdminEnrollmentDetail admin={admin}/>}/><Route path="*" element={<Navigate to="dashboard" replace/>}/></Routes></AdminShell>
+  return <AdminShell admin={admin} onLogout={async () => { await api.post('/admin/logout').catch(()=>{}); navigate('/admin/login',{replace:true}) }}><Routes><Route index element={<Navigate to="dashboard" replace/>}/><Route path="dashboard" element={<AdminDashboard summaryOnly admin={admin}/>}/><Route path="enrollments" element={<AdminDashboard admin={admin}/>}/><Route path="enrollments/:id" element={<AdminEnrollmentDetail admin={admin}/>}/><Route path="*" element={<Navigate to="dashboard" replace/>}/></Routes></AdminShell>
 }
 
 function AdminShell({ admin, onLogout, children }) {
@@ -109,8 +110,14 @@ function AdminShell({ admin, onLogout, children }) {
     </main>
   </div>
 }
-function AdminDashboard({ summaryOnly = false }) {
+function AdminDashboard({ summaryOnly = false, admin }) {
   const [stats, setStats] = useState(null)
+  const [ageRoster, setAgeRoster] = useState(null)
+  const [ageRosterError, setAgeRosterError] = useState('')
+  const [ageGroupNamesDraft, setAgeGroupNamesDraft] = useState([])
+  const [editingAgeGroupNames, setEditingAgeGroupNames] = useState(false)
+  const [savingAgeGroupNames, setSavingAgeGroupNames] = useState(false)
+  const [printingAgeRoster, setPrintingAgeRoster] = useState(false)
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -122,9 +129,30 @@ function AdminDashboard({ summaryOnly = false }) {
   const [paymentSaving, setPaymentSaving] = useState({})
   const navigate = useNavigate()
   const location = useLocation()
+  const canManageAgeGroups = admin?.role === 'administrator' || admin?.permissions?.includes('enrollments:manage')
   useEffect(() => { if (summaryOnly && location.hash === '#inscripciones') navigate('/admin/enrollments', { replace: true }) }, [summaryOnly, location.hash, navigate])
   const updateFilter = (key, value) => { setPage(1); setFilters((old) => ({ ...old, [key]: value })) }
   useEffect(() => { if (!summaryOnly) return; api.get('/admin/dashboard').then(({ data }) => setStats(data)).catch((err) => setError(err.response?.data?.error || 'No se pudieron cargar los indicadores.')) }, [summaryOnly])
+  useEffect(() => {
+    if (!summaryOnly) return undefined
+    let active = true
+    api.get('/admin/age-groups').then(({ data }) => {
+      if (!active) return
+      setAgeRoster(data)
+      setAgeGroupNamesDraft(data.groups.map(({ id, name }) => ({ id, name })))
+      setAgeRosterError('')
+    }).catch((err) => {
+      if (active) setAgeRosterError(err.response?.data?.error || 'No se pudieron cargar los grupos por edad.')
+    })
+    return () => { active = false }
+  }, [summaryOnly])
+  useEffect(() => {
+    if (!printingAgeRoster) return undefined
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
+    const clearPrintMode = () => setPrintingAgeRoster(false)
+    window.addEventListener('afterprint', clearPrintMode, { once: true })
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('afterprint', clearPrintMode) }
+  }, [printingAgeRoster])
   useEffect(() => {
     if (summaryOnly) return undefined
     let active = true
@@ -149,14 +177,40 @@ function AdminDashboard({ summaryOnly = false }) {
     } catch (err) { setError(err.response?.data?.error || 'No se pudo actualizar el estado de pago.') }
     finally { setPaymentSaving((current) => ({ ...current, [item.id]: false })) }
   }
+  const saveAgeGroupNames = async () => {
+    setSavingAgeGroupNames(true)
+    setAgeRosterError('')
+    try {
+      const { data } = await api.patch('/admin/age-groups/names', { groups: ageGroupNamesDraft })
+      setAgeRoster((current) => current ? { ...current, groups: current.groups.map((group) => ({ ...group, name: data.groups.find(({ id }) => id === group.id)?.name || group.name })) } : current)
+      setAgeGroupNamesDraft(data.groups)
+      setEditingAgeGroupNames(false)
+    } catch (err) {
+      setAgeRosterError(err.response?.data?.error || 'No se pudieron guardar los nombres de los grupos.')
+    } finally {
+      setSavingAgeGroupNames(false)
+    }
+  }
   const downloadCsv = async () => {
     try { const { data } = await api.get('/admin/enrollments/export.csv', { responseType: 'blob' }); const url = URL.createObjectURL(data); const a = document.createElement('a'); a.href = url; a.download = 'preinscripciones.csv'; a.click(); URL.revokeObjectURL(url) }
     catch { setError('No se pudo exportar el archivo CSV.') }
   }
-  return <section className="admin-content"><div className="admin-page-heading"><div><span className="admin-kicker">TEMPORADA 2026 / 2027</span><h1>{summaryOnly ? 'Dashboard' : 'Preinscripciones'}</h1><p>{summaryOnly ? 'Resumen de la temporada y datos principales de la colonia.' : 'Gestiona solicitudes, consulta datos y realiza acciones sobre cada ficha.'}</p></div>{summaryOnly ? <div className="admin-heading-actions"><button className="admin-primary" onClick={() => navigate('/admin/enrollments')}><ClipboardList size={16}/> Ver preinscripciones</button><button className="admin-secondary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button></div> : <div className="admin-heading-actions"><button className="admin-secondary" onClick={downloadCsv}><Download size={16}/> Exportar CSV</button><button className="admin-primary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button></div>}</div>{error && <div className="admin-error" role="alert">{error}</div>}
+  return <section className={`admin-content${printingAgeRoster ? ' age-roster-print-mode' : ''}`}><div className="admin-page-heading"><div><span className="admin-kicker">TEMPORADA 2026 / 2027</span><h1>{summaryOnly ? 'Dashboard' : 'Preinscripciones'}</h1><p>{summaryOnly ? 'Resumen de la temporada y datos principales de la colonia.' : 'Gestiona solicitudes, consulta datos y realiza acciones sobre cada ficha.'}</p></div>{summaryOnly ? <div className="admin-heading-actions"><button className="admin-primary" onClick={() => navigate('/admin/enrollments')}><ClipboardList size={16}/> Ver preinscripciones</button><button className="admin-secondary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button></div> : <div className="admin-heading-actions"><button className="admin-secondary" onClick={downloadCsv}><Download size={16}/> Exportar CSV</button><button className="admin-primary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button></div>}</div>{error && <div className="admin-error" role="alert">{error}</div>}
     {summaryOnly && <>
     <div className="admin-stat-grid"><Stat icon={<ClipboardList/>} label="Preinscripciones" value={stats?.enrollments ?? '—'} color="blue"/><Stat icon={<Users/>} label="Alumnos" value={stats?.students ?? '—'} color="orange"/><Stat icon={<CalendarDays/>} label="Pendientes" value={stats?.pending ?? '—'} color="amber"/><Stat icon={<BadgeCheck/>} label="Aprobadas" value={stats?.approved ?? '—'} color="green"/></div>
     <div className="admin-chart-grid"><div className="admin-panel chart-panel"><div className="admin-panel-heading"><div><h2>Alumnos por modalidad</h2><p>Distribución del período elegido</p></div></div><MiniBar label="Temporada completa" count={stats?.byModality?.season || 0} total={stats?.students || 0} color="blue"/><MiniBar label="Un solo mes" count={stats?.byModality?.month || 0} total={stats?.students || 0} color="orange"/></div><div className="admin-panel chart-panel"><div className="admin-panel-heading"><div><h2>Por categoría</h2><p>Composición de la comunidad</p></div></div><MiniBar label="Público general" count={stats?.byCategory?.general || 0} total={stats?.students || 0} color="blue"/><MiniBar label="Comunidad universitaria" count={stats?.byCategory?.university || 0} total={stats?.students || 0} color="orange"/></div></div>
+    <section className="admin-panel age-groups-panel">
+      <div className="admin-panel-heading age-groups-heading"><div><h2>Grupos por edad</h2><p>{ageRoster ? `Edad actual de cada alumno · actualizado al ${formatDate(`${ageRoster.referenceDate}T12:00:00`)}` : 'Separación de alumnos según su edad actual.'}</p></div><div className="age-groups-actions">{editingAgeGroupNames ? <><button type="button" className="admin-secondary" onClick={() => { setEditingAgeGroupNames(false); setAgeGroupNamesDraft(ageRoster?.groups.map(({ id, name }) => ({ id, name })) || []) }} disabled={savingAgeGroupNames}>Cancelar</button><button type="button" className="admin-primary" onClick={saveAgeGroupNames} disabled={savingAgeGroupNames || ageGroupNamesDraft.some(({ name }) => !name.trim())}><Save size={15}/>{savingAgeGroupNames ? 'Guardando…' : 'Guardar nombres'}</button></> : <>{canManageAgeGroups && <button type="button" className="admin-secondary" onClick={() => setEditingAgeGroupNames(true)} disabled={!ageRoster}><Pencil size={15}/> Editar grupos</button>}<button type="button" className="admin-secondary" onClick={() => setPrintingAgeRoster(true)} disabled={!ageRoster}><Printer size={15}/> Imprimir / guardar PDF</button></>}</div></div>
+      {ageRosterError && <div className="admin-error" role="alert">{ageRosterError}</div>}
+      {!ageRoster && !ageRosterError && <div className="age-groups-loading"><span/> Cargando listados por edad…</div>}
+      {ageRoster && <><div className="age-groups-grid">{ageRoster.groups.map((group) => <article className="age-group-card" key={group.id}><header><div>{editingAgeGroupNames ? <label className="age-group-name-field">Nombre del grupo<input value={ageGroupNamesDraft.find(({ id }) => id === group.id)?.name || ''} maxLength={60} onChange={(event) => setAgeGroupNamesDraft((current) => current.map((entry) => entry.id === group.id ? { ...entry, name: event.target.value } : entry))}/></label> : <h3>{group.name}</h3>}<p>{group.minAge} a {group.maxAge} años</p></div><span className="age-group-count">{group.students.length}</span></header>{group.students.length ? <ul>{group.students.map((student, index) => <li key={`${student.lastName}-${student.firstName}-${index}`}><span>{student.lastName}, {student.firstName}</span><b>{student.age} años</b></li>)}</ul> : <p className="age-group-empty">Todavía no hay alumnos en este grupo.</p>}</article>)}</div>{ageRoster.outsideRange.length > 0 && <details className="age-group-outside"><summary>Fuera de los rangos de 4 a 14 años o edad no disponible ({ageRoster.outsideRange.length})</summary><ul>{ageRoster.outsideRange.map((student, index) => <li key={`${student.lastName}-${student.firstName}-${index}`}><span>{student.lastName}, {student.firstName}</span><b>{student.age === null ? 'Edad no disponible' : `${student.age} años`}</b></li>)}</ul></details>}</>}
+      {ageRoster && <>
+        <div className="age-groups-grid">{ageRoster.groups.map((group) => <article className="age-group-card" key={group.id}><header><div>{editingAgeGroupNames ? <label className="age-group-name-field">Nombre del grupo<input value={ageGroupNamesDraft.find(({ id }) => id === group.id)?.name || ''} maxLength={60} onChange={(event) => setAgeGroupNamesDraft((current) => current.map((entry) => entry.id === group.id ? { ...entry, name: event.target.value } : entry))}/></label> : <h3>{group.name}</h3>}<p>{group.minAge} a {group.maxAge} años</p></div><span className="age-group-count">{group.students.length}</span></header>{group.students.length ? <ul>{group.students.map((student, index) => <li key={`${student.lastName}-${student.firstName}-${index}`}><span>{student.lastName}, {student.firstName}</span><b>{student.age} años</b></li>)}</ul> : <p className="age-group-empty">Todavía no hay alumnos en este grupo.</p>}</article>)}</div>
+        {ageRoster.outsideRange.length > 0 && <details className="age-group-outside"><summary>Fuera de los rangos de 4 a 14 años o edad no disponible ({ageRoster.outsideRange.length})</summary><ul>{ageRoster.outsideRange.map((student, index) => <li key={`${student.lastName}-${student.firstName}-${index}`}><span>{student.lastName}, {student.firstName}</span><b>{student.age === null ? 'Edad no disponible' : `${student.age} años`}</b></li>)}</ul></details>}
+        <section className="age-birthday-list" aria-labelledby="age-birthday-title"><header><div><h3 id="age-birthday-title">Cumpleaños durante la colonia</h3><p>Del {formatISODate(ageRoster.seasonPeriod.startDate)} al {formatISODate(ageRoster.seasonPeriod.endDate)}</p></div><span className="age-group-count">{ageRoster.seasonBirthdays.length}</span></header>{ageRoster.seasonBirthdays.length ? <ul>{ageRoster.seasonBirthdays.map((student, index) => <li key={`${student.lastName}-${student.firstName}-${student.birthdayDate}-${index}`}><span>{student.lastName}, {student.firstName}</span><b>{formatISODate(student.birthdayDate)} · cumple {student.ageTurning}</b></li>)}</ul> : <p className="age-group-empty">No hay cumpleaños registrados en este período.</p>}</section>
+      </>}
+    </section>
+    {ageRoster && <AgeGroupsPrintSheet roster={ageRoster}/>}
     </>}
     {!summaryOnly && <>
     <div className="admin-panel enrollment-panel" id="inscripciones"><div className="admin-panel-heading enrollment-heading"><div><h2>Preinscripciones</h2><p>{total} solicitudes registradas · datos identificatorios parcialmente ocultos</p></div></div><div className="admin-filters"><label className="admin-search"><Search size={16}/><input value={query} onChange={(e) => { setPage(1); setQuery(e.target.value) }} placeholder="Buscar por nombre o número"/></label><select aria-label="Filtrar por estado" value={filters.status} onChange={(e) => updateFilter('status', e.target.value)}><option value="">Todos los estados</option>{Object.entries(statusLabels).map(([v, l]) => <option value={v} key={v}>{l}</option>)}</select><select aria-label="Filtrar por categoría" value={filters.category} onChange={(e) => updateFilter('category', e.target.value)}><option value="">Todas las categorías</option><option value="general">Público general</option><option value="university">Comunidad UTN</option></select><select aria-label="Filtrar por modalidad" value={filters.modality} onChange={(e) => updateFilter('modality', e.target.value)}><option value="">Todas las modalidades</option><option value="season">Temporada completa</option><option value="month">Un mes</option></select><select aria-label="Filtrar por período" value={filters.period} onChange={(e) => updateFilter('period', e.target.value)}><option value="">Todos los períodos</option>{enrollmentConfig.periods.map((period) => <option key={period.value} value={period.value}>{period.label}</option>)}</select></div>
@@ -169,6 +223,15 @@ function AdminDashboard({ summaryOnly = false }) {
 }
 function Stat({ icon, label, value, color }) { return <div className="admin-stat"><span className={`stat-icon stat-${color}`}>{icon}</span><div><small>{label}</small><b>{value}</b></div></div> }
 function MiniBar({ label, count, total, color }) { const percent = total ? Math.round(count/total*100) : 0; return <div className="mini-bar"><div><span>{label}</span><b>{count}</b></div><div className="mini-track"><span className={`bar-${color}`} style={{width:`${percent}%`}}/></div></div> }
+function AgeGroupsPrintSheet({ roster }) {
+  return <div className="age-groups-print-area">
+    <header><span>UTN · FACULTAD REGIONAL TUCUMÁN</span><h1>Listado de grupos y cumpleaños</h1><p>Edad actual al {formatDate(`${roster.referenceDate}T12:00:00`)} · Colonia de Vacaciones 2026/2027</p></header>
+    {roster.groups.map((group) => <section key={group.id}><div className="age-print-group-heading"><h2>{group.name} · {group.minAge} a {group.maxAge} años</h2><b>{group.students.length} alumno{group.students.length === 1 ? '' : 's'}</b></div>{group.students.length ? <table><thead><tr><th>#</th><th>Apellido y nombre</th><th>Edad</th></tr></thead><tbody>{group.students.map((student, index) => <tr key={`${student.lastName}-${student.firstName}-${index}`}><td>{index + 1}</td><td>{student.lastName}, {student.firstName}</td><td>{student.age} años</td></tr>)}</tbody></table> : <p>Sin alumnos registrados.</p>}</section>)}
+    {roster.outsideRange.length > 0 && <section><div className="age-print-group-heading"><h2>Fuera de los rangos de 4 a 14 años o edad no disponible</h2><b>{roster.outsideRange.length} alumno{roster.outsideRange.length === 1 ? '' : 's'}</b></div><table><thead><tr><th>#</th><th>Apellido y nombre</th><th>Edad</th></tr></thead><tbody>{roster.outsideRange.map((student, index) => <tr key={`${student.lastName}-${student.firstName}-${index}`}><td>{index + 1}</td><td>{student.lastName}, {student.firstName}</td><td>{student.age === null ? 'No disponible' : `${student.age} años`}</td></tr>)}</tbody></table></section>}
+    <section><div className="age-print-group-heading"><h2>Cumpleaños durante la colonia · {formatISODate(roster.seasonPeriod.startDate)} al {formatISODate(roster.seasonPeriod.endDate)}</h2><b>{roster.seasonBirthdays.length} cumpleaños</b></div>{roster.seasonBirthdays.length ? <table><thead><tr><th>#</th><th>Apellido y nombre</th><th>Fecha</th><th>Cumple</th></tr></thead><tbody>{roster.seasonBirthdays.map((student, index) => <tr key={`${student.lastName}-${student.firstName}-${student.birthdayDate}-${index}`}><td>{index + 1}</td><td>{student.lastName}, {student.firstName}</td><td>{formatISODate(student.birthdayDate)}</td><td>{student.ageTurning} años</td></tr>)}</tbody></table> : <p>Sin cumpleaños registrados durante la colonia.</p>}</section>
+    <footer>Documento de uso administrativo · Generado el {new Date().toLocaleString('es-AR')}</footer>
+  </div>
+}
 
 function AdminEnrollmentDetail({ admin }) {
   const { id } = useParams()

@@ -5,6 +5,7 @@ import { enrollmentPayload } from '../validators/enrollment.js'
 import { publicEnrollmentSummary } from '../services/enrollments.js'
 import { publicEnrollmentStatus } from '../services/enrollments.js'
 import { toCsvCell } from '../utils/csv.js'
+import { calculateAge, findSeasonBirthdays, getArgentinaCurrentDate, groupStudentsByAge } from '../services/ageGroups.js'
 
 function payload(overrides = {}) {
   return {
@@ -70,4 +71,51 @@ test('public status lookup only returns the request number, status, date, and to
 test('CSV cells neutralize formula prefixes and escape quotes', () => {
   assert.equal(toCsvCell('=1+1'), '"\t=1+1"')
   assert.equal(toCsvCell('Familia "UTN"'), '"Familia ""UTN"""')
+})
+
+test('age groups use current Argentina date and respect birthdays and range boundaries', () => {
+  assert.equal(getArgentinaCurrentDate(new Date('2026-07-01T02:00:00.000Z')), '2026-06-30')
+  assert.equal(calculateAge('2020-06-30', '2026-06-30'), 6)
+  assert.equal(calculateAge('2020-07-01', '2026-06-30'), 5)
+  assert.equal(calculateAge('2012-06-30', '2026-06-30'), 14)
+  assert.equal(calculateAge('2012-07-01', '2026-06-30'), 13)
+})
+
+test('age roster groups students, retains edited labels and separates out-of-range ages', () => {
+  const result = groupStudentsByAge([
+    { firstName: 'Cuatro', lastName: 'García', birthDate: '2022-06-30' },
+    { firstName: 'Luz', lastName: 'Pérez', birthDate: '2020-06-30' },
+    { firstName: 'Siete', lastName: 'Morales', birthDate: '2019-06-30' },
+    { firstName: 'Tomás', lastName: 'Gómez', birthDate: '2017-06-30' },
+    { firstName: 'Diez', lastName: 'Torres', birthDate: '2016-06-30' },
+    { firstName: 'Ana', lastName: 'Díaz', birthDate: '2012-06-30' },
+    { firstName: 'Bebé', lastName: 'López', birthDate: '2023-06-30' },
+    { firstName: 'Mayor', lastName: 'Ruiz', birthDate: '2000-06-30' },
+    { firstName: 'Sin fecha', lastName: 'Vega', birthDate: 'invalid' },
+  ], [{ id: 'younger', name: 'Los Mini Campeones' }], '2026-06-30')
+
+  assert.deepEqual(result.groups.map(({ name, students }) => [name, students.length]), [
+    ['Los Mini Campeones', 2],
+    ['Los Aventureros', 2],
+    ['Los Halcones', 2],
+  ])
+  assert.equal(result.outsideRange.length, 3)
+  assert.equal(result.outsideRange.find(({ firstName }) => firstName === 'Sin fecha').age, null)
+})
+
+test('season birthday list includes colony start and end dates, sorted with turning ages', () => {
+  const birthdays = findSeasonBirthdays([
+    { firstName: 'Fin', lastName: 'Díaz', birthDate: '2002-02-12' },
+    { firstName: 'Inicio', lastName: 'Paz', birthDate: '2000-12-14' },
+    { firstName: 'Antes', lastName: 'Luna', birthDate: '2000-12-13' },
+    { firstName: 'Medio', lastName: 'Ruiz', birthDate: '2001-01-08' },
+    { firstName: 'Después', lastName: 'Vega', birthDate: '2010-02-13' },
+    { firstName: 'Inválido', lastName: 'Roca', birthDate: '2021-02-30' },
+  ])
+
+  assert.deepEqual(birthdays.map(({ firstName, birthdayDate, ageTurning }) => [firstName, birthdayDate, ageTurning]), [
+    ['Inicio', '2026-12-14', 26],
+    ['Medio', '2027-01-08', 26],
+    ['Fin', '2027-02-12', 25],
+  ])
 })

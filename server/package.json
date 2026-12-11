@@ -9,7 +9,7 @@
     "start": "node index.js",
     "admin:create": "node scripts/createAdmin.js",
     "test": "node --test",
-    "check": "node --check index.js && node --check routes/enrollments.js && node --check routes/admin.js && node --check routes/adminAuth.js && node --check services/enrollments.js && node --check validators/enrollment.js && node --check middleware/adminAuth.js && node --check models/Enrollment.js && node --check models/MedicalRecord.js && node --check models/Admin.js && node --check models/AdminAudit.js && node --check scripts/createAdmin.js && node --check utils/csv.js"
+    "check": "node --check index.js && node --check routes/enrollments.js && node --check routes/admin.js && node --check routes/adminAuth.js && node --check services/enrollments.js && node --check services/ageGroups.js && node --check validators/enrollment.js && node --check middleware/adminAuth.js && node --check models/Enrollment.js && node --check models/MedicalRecord.js && node --check models/Admin.js && node --check models/AdminSettings.js && node --check models/AdminAudit.js && node --check scripts/createAdmin.js && node --check utils/csv.js"
   },
   "dependencies": {
     "bcryptjs": "3.0.3",
