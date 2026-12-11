@@ -188,6 +188,7 @@ html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width
 }
 
 .age-groups-panel{padding:18px 20px;margin-top:15px}
+.age-groups-print-area{display:none}
 .age-groups-heading{align-items:flex-start}
 .age-groups-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
 .age-groups-actions button{min-height:38px;white-space:nowrap}
@@ -211,7 +212,6 @@ html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width
 .age-group-outside ul{max-height:180px;margin-top:8px}
 .age-groups-loading{display:flex;align-items:center;gap:9px;padding:24px;color:#788797;font-size:11px}
 .age-groups-loading span{width:15px;height:15px;border:2px solid #ccd8e3;border-top-color:#688db9;border-radius:50%;animation:admin-spin .8s linear infinite}
-.age-groups-print-area{display:none}
 .age-birthday-list{margin-top:17px;padding-top:16px;border-top:1px solid #e8edf1}
 .age-birthday-list>ul{max-height:280px}
 .age-birthday-list li b{white-space:nowrap}
@@ -247,3 +247,11 @@ html:has(.admin-shell),body:has(.admin-shell),body:has(.admin-shell) #root{width
   .age-groups-print-area th:last-child,.age-groups-print-area td:last-child{width:28mm}
   .age-groups-print-area footer{margin-top:8mm;padding-top:3mm;border-top:1px solid #cbd3da;color:#657588;font-size:8pt}
 }
+.admin-row-actions .admin-whatsapp-action{width:31px;height:31px;display:grid;place-items:center;border:1px solid #cce5d5;border-radius:4px;background:#f0faf4;color:#18864b;cursor:pointer}
+.admin-row-actions .admin-whatsapp-action:hover{background:#dff2e5;color:#116b3b}
+.admin-whatsapp-action:disabled{opacity:.45;cursor:not-allowed}
+.admin-mobile-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.admin-mobile-actions .admin-whatsapp-action{min-width:0;min-height:42px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #cce5d5;border-radius:4px;background:#f0faf4;color:#18864b;text-decoration:none;font:700 10px Manrope;white-space:nowrap;cursor:pointer}
+.admin-mobile-actions .admin-whatsapp-action:hover{background:#dff2e5;color:#116b3b}
+.admin-mobile-actions .admin-whatsapp-action:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:380px){.admin-mobile-actions .admin-whatsapp-action{padding:0 4px;gap:3px;font-size:9px}}

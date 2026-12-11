@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { affiliations, enrollmentConfig, formatARS, getPrice, sportOptions } from '../config/enrollment.js'
 import { provinces, tucumanDepartments, tucumanLocalitiesByDepartment } from '../config/argentina.js'
+import { parentWhatsAppGroupUrl } from '../config/whatsapp.js'
 import api from '../services/api.js'
 import '../styles.css'
 import './enrollment.css'
@@ -76,8 +77,6 @@ const steps = [
   { title: 'Modalidad', short: 'Período y precio', icon: CheckCircle2 },
   { title: 'Confirmación', short: 'Revisar y aceptar', icon: Check },
 ]
-const parentWhatsAppGroupUrl = 'https://chat.whatsapp.com/BtqYCyfqyzJ2Hh6oizX4G4?s=cl&p=a&iam=2'
-
 const guardianFields = ['firstName', 'lastName', 'dni', 'birthDate', 'address', 'city', 'province', 'department', 'phone', 'email', 'relationship'].map((field) => `guardian.${field}`)
 const studentCoreFields = ['firstName', 'lastName', 'dni', 'birthDate', 'address', 'city', 'province', 'department'].map((field) => `students.${field}`)
 const medicalFieldNames = ['noMedicalInfo', 'insurance', 'insuranceNumber', 'bloodType', 'hasAllergies', 'allergies', 'takesMedication', 'medications', 'hasCondition', 'conditions', 'treatments', 'hasRestriction', 'restrictions', 'observations', 'emergencyName', 'emergencyPhone', 'emergencyRelationship']
