@@ -176,3 +176,94 @@ html.reveal-ready .site-header[data-reveal]{--reveal-delay:60ms}
 .month-price-amount span,.month-price-insurance span{font-size:10px;color:#647486}
 .month-price-insurance{margin-top:2px}
 .month-price-insurance b{font:700 12px Manrope;color:#263849}
+
+/* Landing-page microanimations */
+.nav-links a{position:relative}
+.nav-links a::after{position:absolute;right:0;bottom:-8px;left:0;height:2px;border-radius:99px;background:#ff9800;content:'';transform:scaleX(0);transform-origin:right;transition:transform 220ms ease}
+.nav-links a:hover::after,.nav-links a:focus-visible::after{transform:scaleX(1);transform-origin:left}
+
+.live-dot{animation:live-dot-pulse 2s ease-in-out infinite}
+.button{position:relative;overflow:hidden}
+.button::after{position:absolute;top:-35%;bottom:-35%;left:-45%;width:28%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);content:'';transform:rotate(18deg) translateX(-220%);transition:transform 650ms ease}
+.button:hover::after,.button:focus-visible::after{transform:rotate(18deg) translateX(720%)}
+.text-link svg,.activity-arrow svg,.footer-links a:last-child svg{transition:transform 180ms ease}
+.text-link:hover svg{transform:translateX(4px)}
+
+.hero h1 span{display:inline-block;animation:hero-accent-in 800ms 180ms cubic-bezier(.2,.7,.2,1) both}
+.ball-one{animation:ball-float 3.6s ease-in-out infinite}
+.ball-two{animation:ball-float 4.4s 450ms ease-in-out infinite reverse}
+.art-sticker{animation:sticker-breathe 5s ease-in-out infinite}
+.orbit-one{animation:orbit-sway 8s ease-in-out infinite alternate}
+.orbit-two{animation:orbit-sway 10s 400ms ease-in-out infinite alternate-reverse}
+
+.fact-icon{transition:transform 220ms ease,background 220ms ease,box-shadow 220ms ease}
+.fact:hover .fact-icon{transform:translateY(-3px) rotate(-4deg);background:#fff0d9;box-shadow:0 8px 18px #26384912}
+.fact-icon svg{transition:transform 220ms ease}
+.fact:hover .fact-icon svg{transform:scale(1.08)}
+
+.activity-card{isolation:isolate}
+.activity-illustration{transition:transform 420ms cubic-bezier(.2,.7,.2,1),filter 420ms ease}
+.activity-card:hover .activity-illustration{transform:scale(1.045);filter:saturate(1.06)}
+.activity-card-footer b{transition:color 180ms ease}
+.activity-card:hover .activity-card-footer b{color:#4f77a2}
+.activity-card:hover .activity-arrow{transform:translateX(4px)}
+
+.location-graphic{transition:transform 260ms ease,box-shadow 260ms ease}
+.location-band:hover .location-graphic{transform:rotate(-4deg) translateY(-3px);box-shadow:0 12px 25px #688db930}
+.location-graphic svg{animation:location-pin 3.2s ease-in-out infinite}
+
+.price-card{transition:transform 260ms cubic-bezier(.2,.7,.2,1),box-shadow 260ms ease,border-color 260ms ease}
+.price-card:hover{transform:translateY(-7px);box-shadow:0 18px 38px #26384912;border-color:#b7c4ce}
+.price-featured:hover{box-shadow:0 20px 42px #26384930}
+.price-card .button{overflow:hidden}
+
+.faq-item button b{display:inline-block;transition:transform 220ms ease,color 220ms ease}
+.faq-item button[aria-expanded="true"] b{transform:rotate(180deg);color:#ff9800}
+.faq-item p{animation:faq-answer-in 220ms ease-out both}
+
+.cta-doodle{animation:doodle-float 4.8s ease-in-out infinite}
+.final-cta .button{transition:transform 220ms ease,background 220ms ease,box-shadow 220ms ease}
+.final-cta .button:hover{transform:translateY(-4px);box-shadow:0 12px 24px #26384938}
+.footer-links a{transition:color 180ms ease,transform 180ms ease}
+.footer-links a:hover{transform:translateY(-2px)}
+
+@keyframes live-dot-pulse{
+  0%,100%{box-shadow:0 0 0 5px #ff980025}
+  50%{box-shadow:0 0 0 9px #ff98000a}
+}
+@keyframes hero-accent-in{
+  from{opacity:0;transform:translateY(12px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes ball-float{
+  0%,100%{margin-top:0}
+  50%{margin-top:-10px}
+}
+@keyframes sticker-breathe{
+  0%,100%{rotate:0deg}
+  50%{rotate:4deg}
+}
+@keyframes orbit-sway{
+  from{opacity:.72}
+  to{opacity:1}
+}
+@keyframes location-pin{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-4px)}
+}
+@keyframes faq-answer-in{
+  from{opacity:0;transform:translateY(-5px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes doodle-float{
+  0%,100%{transform:translateY(0) rotate(0deg)}
+  50%{transform:translateY(8px) rotate(18deg)}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .nav-links a::after,.button::after,.text-link svg,.activity-card,.activity-illustration,.location-graphic,.price-card,.cta-doodle,.final-cta .button,.footer-links a,.fact-icon,.fact-icon svg,.activity-card-footer b,.faq-item button b,.faq-item p{transition:none!important}
+  .live-dot,.hero h1 span,.ball-one,.ball-two,.art-sticker,.orbit-one,.orbit-two,.location-graphic svg,.cta-doodle,.faq-item p{animation:none!important}
+  .button:hover::after,.button:focus-visible::after{transform:rotate(18deg)}
+  .activity-card:hover .activity-illustration{transform:none}
+  .price-card:hover,.location-band:hover .location-graphic,.final-cta .button:hover{transform:none}
+}
