@@ -8,7 +8,6 @@ import { requireAdmin, requireMedicalManager, requirePermission, requireTrustedO
 import { enrollmentPayload } from '../validators/enrollment.js'
 import { createEnrollment, publicEnrollmentSummary } from '../services/enrollments.js'
 import { ageGroupDefinitions, findSeasonBirthdays, getArgentinaCurrentDate, groupStudentsByAge, seasonPeriod } from '../services/ageGroups.js'
-import { toCsvCell } from '../utils/csv.js'
 import { argentinaProvinces } from '../config/argentina.js'
 
 const router = Router()
@@ -63,11 +62,6 @@ const medicalEdit = z.object({
 })
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const maskDni = (value = '') => value.length < 4 ? '••••' : `${'•'.repeat(Math.max(4, value.length - 4))}${value.slice(-4)}`
-const waitForDrainOrClose = (res) => new Promise((resolve) => {
-  const cleanup = () => { res.off('drain', cleanup); res.off('close', cleanup); resolve() }
-  res.once('drain', cleanup)
-  res.once('close', cleanup)
-})
 const safeEnrollment = (doc, includeFull = false) => ({
   id: String(doc._id),
   enrollmentNumber: doc.enrollmentNumber,
@@ -170,24 +164,21 @@ router.get('/enrollments', requirePermission('enrollments:read'), async (req, re
   } catch (error) { return next(error) }
 })
 
-router.get('/enrollments/export.csv', requirePermission('enrollments:read'), async (_req, res, next) => {
+router.get('/enrollments/paid-students', requirePermission('enrollments:read'), async (_req, res, next) => {
   try {
-    const rows = [['Número','Fecha','Responsable','Alumnos','Categoría','Modalidad','Período','Total','Estado']]
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
-    res.setHeader('Content-Disposition', 'attachment; filename="preinscripciones.csv"')
-    res.write(`\uFEFF${rows[0].map(toCsvCell).join(',')}\r\n`)
-    const cursor = Enrollment.find({}).sort({ createdAt: -1 }).lean().cursor()
-    for await (const item of cursor) for (const student of item.students) {
-      const row = [item.enrollmentNumber, item.createdAt?.toISOString(), `${item.guardian.firstName} ${item.guardian.lastName}`, `${student.firstName} ${student.lastName}`, item.category, student.modality, student.selectedMonth, student.price.total, item.status]
-      if (res.destroyed) break
-      if (!res.write(`${row.map(toCsvCell).join(',')}\r\n`)) {
-        await waitForDrainOrClose(res)
-        if (res.destroyed) break
-      }
-    }
-    if (!res.destroyed) return res.end()
-    return undefined
-  } catch (error) { if (res.headersSent) return res.destroy(); return next(error) }
+    const enrollments = await Enrollment.find({ paymentStatus: 'paid' })
+      .select('students.dni students.firstName students.lastName students.birthDate')
+      .lean()
+    const students = enrollments.flatMap((enrollment) => enrollment.students.map((student) => ({
+      dni: student.dni,
+      firstName: student.firstName,
+      lastName: student.lastName,
+      birthDate: /^\d{4}-\d{2}-\d{2}$/.test(student.birthDate || '')
+        ? `${student.birthDate.slice(8, 10)}/${student.birthDate.slice(5, 7)}/${student.birthDate.slice(0, 4)}`
+        : '',
+    }))).sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'es'))
+    return res.json({ students })
+  } catch (error) { return next(error) }
 })
 
 router.post('/enrollments', requirePermission('enrollments:create'), async (req, res, next) => {

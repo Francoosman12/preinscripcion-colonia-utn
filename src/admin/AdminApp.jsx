@@ -6,6 +6,8 @@ import { enrollmentConfig, formatARS } from '../config/enrollment.js'
 import { provinces } from '../config/argentina.js'
 import { createParentWhatsAppInviteUrl } from '../config/whatsapp.js'
 import api from '../services/api.js'
+import { jsPDF } from 'jspdf'
+import { autoTable } from 'jspdf-autotable'
 import './admin.css'
 
 const statusLabels = { pending_review: 'Pendiente', in_review: 'En revisión', approved: 'Aprobada', rejected: 'Rechazada' }
@@ -215,11 +217,33 @@ function AdminDashboard({ summaryOnly = false, admin }) {
       setSavingAgeGroupNames(false)
     }
   }
-  const downloadCsv = async () => {
-    try { const { data } = await api.get('/admin/enrollments/export.csv', { responseType: 'blob' }); const url = URL.createObjectURL(data); const a = document.createElement('a'); a.href = url; a.download = 'preinscripciones.csv'; a.click(); URL.revokeObjectURL(url) }
-    catch { setError('No se pudo exportar el archivo CSV.') }
+  const downloadPdf = async () => {
+    try {
+      const { data } = await api.get('/admin/enrollments/paid-students')
+      const students = data.students || []
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(16)
+      doc.text('Listado de alumnos pagados', 14, 18)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10)
+      doc.text('Temporada 2026 / 2027', 14, 25)
+      doc.text(`Cantidad de alumnos: ${students.length}`, 14, 31)
+      autoTable(doc, {
+        startY: 37,
+        head: [['DNI', 'Nombre', 'Apellido', 'Fecha de nacimiento']],
+        body: students.map((student) => [student.dni, student.firstName, student.lastName, student.birthDate]),
+        styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.5 },
+        headStyles: { fillColor: [41, 98, 255], textColor: 255 },
+        alternateRowStyles: { fillColor: [245, 247, 250] },
+        margin: { left: 14, right: 14 },
+      })
+      doc.save('listado-seguro.pdf')
+    } catch {
+      setError('No se pudo generar el listado en PDF.')
+    }
   }
-  return <section className={`admin-content${printingAgeRoster ? ' age-roster-print-mode' : ''}`}><div className="admin-page-heading"><div><span className="admin-kicker">TEMPORADA 2026 / 2027</span><h1>{summaryOnly ? 'Dashboard' : 'Preinscripciones'}</h1><p>{summaryOnly ? 'Resumen de la temporada y datos principales de la colonia.' : 'Gestiona solicitudes, consulta datos y realiza acciones sobre cada ficha.'}</p></div>{summaryOnly ? <div className="admin-heading-actions"><button className="admin-primary" onClick={() => navigate('/admin/enrollments')}><ClipboardList size={16}/> Ver preinscripciones</button><button className="admin-secondary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button><button type="button" className="admin-secondary" onClick={refreshSummary} disabled={summaryRefreshing}><RefreshCw size={16}/>{summaryRefreshing ? 'Actualizando…' : 'Actualizar'}</button></div> : <div className="admin-heading-actions"><button className="admin-secondary" onClick={downloadCsv}><Download size={16}/> Exportar CSV</button><button className="admin-primary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button></div>}</div>{error && <div className="admin-error" role="alert">{error}</div>}
+  return <section className={`admin-content${printingAgeRoster ? ' age-roster-print-mode' : ''}`}><div className="admin-page-heading"><div><span className="admin-kicker">TEMPORADA 2026 / 2027</span><h1>{summaryOnly ? 'Dashboard' : 'Preinscripciones'}</h1><p>{summaryOnly ? 'Resumen de la temporada y datos principales de la colonia.' : 'Gestiona solicitudes, consulta datos y realiza acciones sobre cada ficha.'}</p></div>{summaryOnly ? <div className="admin-heading-actions"><button className="admin-primary" onClick={() => navigate('/admin/enrollments')}><ClipboardList size={16}/> Ver preinscripciones</button><button className="admin-secondary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button><button type="button" className="admin-secondary" onClick={refreshSummary} disabled={summaryRefreshing}><RefreshCw size={16}/>{summaryRefreshing ? 'Actualizando…' : 'Actualizar'}</button></div> : <div className="admin-heading-actions"><button className="admin-secondary" onClick={downloadPdf}><Download size={16}/> Descargar listado para seguro</button><button className="admin-primary" onClick={() => navigate('/admin/enrollments/new')}><FilePlus2 size={16}/> Inscribir alumno</button></div>}</div>{error && <div className="admin-error" role="alert">{error}</div>}
     {summaryOnly && <>
     <div className="admin-stat-grid"><Stat icon={<ClipboardList/>} label="Preinscripciones" value={stats?.enrollments ?? '—'} color="blue"/><Stat icon={<Users/>} label="Alumnos" value={stats?.students ?? '—'} color="orange"/><Stat icon={<CalendarDays/>} label="Pendientes" value={stats?.pending ?? '—'} color="amber"/><Stat icon={<BadgeCheck/>} label="Aprobadas" value={stats?.approved ?? '—'} color="green"/></div>
     <div className="admin-chart-grid"><div className="admin-panel chart-panel"><div className="admin-panel-heading"><div><h2>Alumnos por modalidad</h2><p>Distribución del período elegido</p></div></div><MiniBar label="Temporada completa" count={stats?.byModality?.season || 0} total={stats?.students || 0} color="blue"/><MiniBar label="Un solo mes" count={stats?.byModality?.month || 0} total={stats?.students || 0} color="orange"/></div><div className="admin-panel chart-panel"><div className="admin-panel-heading"><div><h2>Por categoría</h2><p>Composición de la comunidad</p></div></div><MiniBar label="Público general" count={stats?.byCategory?.general || 0} total={stats?.students || 0} color="blue"/><MiniBar label="Comunidad universitaria" count={stats?.byCategory?.university || 0} total={stats?.students || 0} color="orange"/></div></div>
